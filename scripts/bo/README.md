@@ -12,14 +12,16 @@ Solo agregados: conteos por campaña, por impuesto, por segmento y por persona d
   y serie diaria. La conversión se mide cruzando destinatario con cuentas de Lannis dentro de la ventana
   de `campanias.json` (14 días por defecto).
 - `facturacion`: facturas emitidas desde Lannis por canal (WhatsApp con IA, app web, MCP, integraciones…) y
-  cuántos clientes facturaron por cada uno, por semana y por mes, más los clientes activos al cierre de cada
+  cuántos clientes facturaron por cada uno, por semana, por quincena calendario (1 al 15 y 16 a fin de mes) y por mes, más los clientes activos al cierre de cada
   período (para "consultas por cliente activo"). Sin facturas importadas.
 - `ddjj`: estado actual, avance por período fiscal, evolución semanal reconstruida desde el historial de
   cambios, movimientos por quién los hizo y actividad del equipo. `historial` guarda una foto semanal de
   vencidas y abiertas (eso no se puede reconstruir hacia atrás).
 
-- `servicios`: VEPs generados y facturas con problemas al emitirse (por semana y por mes), ciclos de recategorización y
+- `servicios`: VEPs generados y facturas con problemas al emitirse (por semana, quincena y mes), ciclos de recategorización y
   días promedio por etapa de las DDJJ presentadas en cada mes. Va en la slide "Servicios del mes" del Mensual.
+- `ddjj.presentadasDia` / `ddjj.movesDia`: presentadas y cambios de estado del equipo por día, para que la slide de DDJJ
+  cuente exactamente la semana, la quincena o el mes que se presenta.
 - `ddjj.meses`: cumplimiento por mes de vencimiento (vencen, presentadas, en término, vencidas, por vencer, días de anticipación).
 
 ## Atribución de conversiones
@@ -91,3 +93,10 @@ La actualización de los lunes baja la colección `posts` del artifact "Calendar
 segmento de las difusiones (nunca owners, notas, links ni quién lo cargó), desde hace ~6 meses en adelante, y cuántas
 ideas hay sin fecha. Va en la slide "Contenidos: qué salió y qué viene" del Weekly y el Mensual.
 Ojo: los títulos de lo planificado quedan legibles en este repo público (decisión tomada el 27/11/2026).
+
+## Semana, quincena o mes
+
+El tipo de presentación lo decide el export de Respond que se sube (hasta 10 días = semana, 11 a 20 = quincena, más = mes).
+Los datos del BO están para los tres tipos, así que no hace falta avisar nada ni subir el export antes de la actualización:
+la quincena se cruza con la quincena calendario (1 al 15 o 16 a fin de mes) que ocupa la mayor parte del export.
+El análisis escrito tiene `semanal`, `quincenal` (clave `YYYY-MM-1` o `YYYY-MM-2`) y `mensual`.

@@ -1,6 +1,6 @@
 -- Otros servicios de Ops (solo agregados). Devuelve una fila con la columna j (JSON).
 -- Fechas en hora de Argentina. Semanas de lunes a domingo.
--- semanas / meses: [período (lunes YYYY-MM-DD o YYYY-MM), VEPs generados, contribuyentes con VEP,
+-- semanas / meses / quincenas: [período (lunes YYYY-MM-DD, YYYY-MM, o YYYY-MM-1 / YYYY-MM-2 = 1 al 15 / 16 a fin de mes), VEPs generados, contribuyentes con VEP,
 --                   facturas que se emitieron en un reintento, facturas que ARCA no dejó emitir (sin resolver)]
 -- recat: ciclos de recategorización por mes de creación: [mes, casos, pidieron cambio, se quedan, sin respuesta, solicitudes completadas]
 -- etapas: DDJJ de clientes propios presentadas en cada mes (mismo universo que ddjj_estado.sql):
@@ -43,6 +43,11 @@ SELECT json_build_object(
       count(*) FILTER (WHERE x.k='r' AND x.st='resolved') ok, count(*) FILTER (WHERE x.k='r' AND x.st='dead_letter') ko
     FROM (SELECT t, 'v' k, "taxpayerID"::text tp, NULL st FROM ev UNION ALL SELECT t, 'r', NULL, status::text FROM rt) x
     WHERE x.t >= date_trunc('month', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '6 months' GROUP BY 1) m),
+ 'quincenas', (SELECT json_agg(json_build_array(p,v,c,ok,ko) ORDER BY p) FROM (
+    SELECT to_char(x.t,'YYYY-MM')||CASE WHEN extract(day FROM x.t)<=15 THEN '-1' ELSE '-2' END p, count(*) FILTER (WHERE x.k='v') v, count(DISTINCT x.tp) FILTER (WHERE x.k='v') c,
+      count(*) FILTER (WHERE x.k='r' AND x.st='resolved') ok, count(*) FILTER (WHERE x.k='r' AND x.st='dead_letter') ko
+    FROM (SELECT t, 'v' k, "taxpayerID"::text tp, NULL st FROM ev UNION ALL SELECT t, 'r', NULL, status::text FROM rt) x
+    WHERE x.t >= date_trunc('month', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '6 months' GROUP BY 1) q),
  'recat', (SELECT json_agg(json_build_array(mes,n,cambio,quedan,sin,sol) ORDER BY mes) FROM (
     SELECT mes, sum(n) n, sum(cambio) cambio, sum(quedan) quedan, sum(sin) sin, sum(sol) sol FROM (
       SELECT to_char("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires','YYYY-MM') mes, count(*) n,

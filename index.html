@@ -788,6 +788,12 @@ function periodType(days){return days<=10?'S':days<=20?'Q':'M';}
 // el export de Respond a veces trae alguna conversación del último día del mes anterior.
 function midDate(a,b){return b&&!isNaN(b)?new Date((a.getTime()+b.getTime())/2):a;}
 function periodLabel(pt,from,startStr,endStr,to){const d=pt==='M'?midDate(from,to):from;return pt==='M'?MONTHS[d.getMonth()]+' '+d.getFullYear():(pt==='Q'?'Quinc. ':'Sem. ')+startStr+' – '+endStr;}
+// Quincena calendario (1 al 15 / 16 a fin de mes) que ocupa la mayor parte del período: clave YYYY-MM-1 o YYYY-MM-2.
+// Con eso, un export de 2 semanas (por ejemplo 1 al 14 o 30/11 al 13/12) se cruza con los datos del BO de esa quincena.
+function qnKeyOf(w){const a=new Date((w.ws||'2000-01-01')+'T12:00:00'),b=new Date((w.we||w.ws||'2000-01-01')+'T12:00:00'),d=midDate(a,b);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+(d.getDate()<=15?'1':'2');}
+function qnKeyOfDate(iso){return iso.substring(0,7)+'-'+(+iso.substring(8,10)<=15?'1':'2');}
+function qnRange(k){const[y,m,h]=k.split('-').map(Number),z=n=>String(n).padStart(2,'0');return h===1?[y+'-'+z(m)+'-01',y+'-'+z(m)+'-15']:[y+'-'+z(m)+'-16',y+'-'+z(m)+'-'+z(new Date(y,m,0).getDate())];}
+function qnPrev(k){const[y,m,h]=k.split('-').map(Number);if(h===2)return k.substring(0,8)+'1';const d=new Date(y,m-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-2';}
 function monthKeyOf(w){const a=new Date((w.ws||'2000-01-01')+'T12:00:00'),b=new Date((w.we||w.ws||'2000-01-01')+'T12:00:00'),d=midDate(a,b);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 const CHLBL={'contact':'Cliente inició','user':'Equipo inició','ctc_ads':'Anuncio','':'Desconocido'};
 
@@ -1481,13 +1487,13 @@ let factMode='M';
 function factGroups(obj){const g={};Object.entries(obj||{}).forEach(([s,v])=>{const k=FACT_SRC[s]||'otro';const o=g[k]||(g[k]={n:0,cl:0,det:{}});o.n+=v[0];o.cl+=v[1];if(k==='integ')o.det[FACT_INTEG[s]||s]=v;});return g;}
 function factRow(r){if(!r)return null;const g=factGroups(r[2]);const tot=Object.values(g).reduce((s,o)=>s+o.n,0);const v=g.varys||{n:0,cl:0},m=g.mcp_external||{n:0,cl:0};
   return{key:r[0],activos:r[1],g,tot,cl:r[3],waCl:v.cl,iaN:v.n+m.n};}
-function factNow(){const d=boData?new Date(boData.generado):new Date();return{m:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),w:boMonday(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))};}
-// Período del dashboard → fila del BO (mes para mensuales, semana para semanales; las quincenas no tienen dato)
+function factNow(){const d=boData?new Date(boData.generado):new Date(),iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return{m:iso.substring(0,7),w:boMonday(iso),q:qnKeyOfDate(iso)};}
+// Período del dashboard → fila del BO (mes para mensuales, semana para semanales, quincena calendario 1-15 / 16-fin para quincenales)
 function factPeriod(w){
   const F=boData&&boData.facturacion;if(!F||!w||!w.ws)return null;
-  const L=w.pt==='M'?F.meses:w.pt==='S'?F.semanas:null;if(!L)return null;
-  const k=w.pt==='M'?monthKeyOf(w):boMonday(w.ws);const i=L.findIndex(r=>r[0]===k);if(i<0)return null;
-  const cur=factRow(L[i]),n=factNow();cur.prev=factRow(L[i-1]);cur.pt=w.pt;cur.partial=w.pt==='M'?k===n.m:k===n.w;return cur;
+  const L=w.pt==='M'?F.meses:w.pt==='S'?F.semanas:w.pt==='Q'?F.quincenas:null;if(!L)return null;
+  const k=w.pt==='M'?monthKeyOf(w):w.pt==='Q'?qnKeyOf(w):boMonday(w.ws);const i=L.findIndex(r=>r[0]===k);if(i<0)return null;
+  const cur=factRow(L[i]),n=factNow();cur.prev=factRow(L[i-1]);cur.pt=w.pt;cur.partial=w.pt==='M'?k===n.m:w.pt==='Q'?k===n.q:k===n.w;return cur;
 }
 const cpa=(w,f)=>f&&f.activos?w.total/f.activos:null; // consultas por cliente activo
 const fmt2=v=>v==null?'—':v.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1552,8 +1558,9 @@ function campRange(g,a,b){
   o.conv=o.cv;o.activo=o.se>0||o.op>0||o.conv>0;return o;
 }
 const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-// Rango del período y del anterior del mismo largo (semana: lun-dom; mes: calendario)
+// Rango del período y del anterior (semana: lun-dom; quincena: 1-15 / 16-fin; mes: calendario)
 function campRanges(w){
+  if(w.pt==='Q'){const k=qnKeyOf(w);return{cur:qnRange(k),prev:qnRange(qnPrev(k)),key:k,tipo:'quincenal'};}
   if(w.pt==='M'){const k=monthKeyOf(w),[y,m]=k.split('-').map(Number);const a=new Date(y,m-1,1),b=new Date(y,m,0),pa=new Date(y,m-2,1),pb=new Date(y,m-1,0);return{cur:[isoD(a),isoD(b)],prev:[isoD(pa),isoD(pb)],key:k,tipo:'mensual'};}
   const mon=boMonday(w.ws),a=new Date(mon+'T12:00:00'),b=new Date(a.getTime()+6*864e5),pa=new Date(a.getTime()-7*864e5),pb=new Date(a.getTime()-864e5);
   return{cur:[mon,isoD(b)],prev:[isoD(pa),isoD(pb)],key:mon,tipo:'semanal'};
@@ -1683,17 +1690,17 @@ function ddjjMerged(){
   const B=boData&&boData.ddjj;if(!B)return null;
   const M=ddjjManual||[];if(!M.length)return Object.assign({},B,{nMan:0});
   const hoy=hoyIso(),fin=finDeMes(hoy);
-  const snap=(B.snapshot||[]).slice(),pres=(B.presentadas||[]).slice(),per=(B.periodos||[]).map(r=>r.slice());
+  const snap=(B.snapshot||[]).slice(),pres=(B.presentadas||[]).slice(),presD=(B.presentadasDia||[]).slice(),per=(B.periodos||[]).map(r=>r.slice());
   M.forEach(m=>{
     const e=Math.max(0,Math.min(4,+m.etapa||0)),imp=m.impuesto||'Otro',seg=m.segmento||'Otro',v=m.vence||'',np=e<3;
     const venc=np&&v&&v<hoy?1:0,prox=np&&v&&v>fin?1:0,vm=np&&v&&v>=hoy&&!prox?1:0;
     snap.push([imp,seg,DDJJ_MAN_ST[e],1,venc,vm,0,0,prox,1]); // r[9]=1: cargada a mano
-    if(e>=3&&m.presentada_el)pres.push([boMonday(m.presentada_el),imp,seg,1]);
+    if(e>=3&&m.presentada_el){pres.push([boMonday(m.presentada_el),imp,seg,1]);presD.push([m.presentada_el,imp,seg,1]);}
     const pk=perKey(m.periodo);
     if(pk!=null){const r=per.find(x=>x[0]===pk&&x[1]===imp);if(r){r[2]++;if(e>=3)r[3]++;}else per.push([pk,imp,1,e>=3?1:0]);}
   });
   per.sort((a,b)=>b[0]-a[0]||String(a[1]).localeCompare(b[1]));
-  return Object.assign({},B,{snapshot:snap,presentadas:pres,periodos:per,nMan:M.length});
+  return Object.assign({},B,{snapshot:snap,presentadas:pres,presentadasDia:B.presentadasDia?presD:undefined,periodos:per,nMan:M.length});
 }
 async function ddjjManAdd(){
   const g=id=>document.getElementById(id);
@@ -1883,11 +1890,11 @@ function buildWeeklySlides(w){
   const o=w.ops||null,R=o&&o.real,po=prev&&prev.ops||null,PR=po&&po.real;const slides=[];
   const sysCross=prev&&prev.ws<SYSTEM_CHANGE&&w.ws>=SYSTEM_CHANGE;
   const FP=factPeriod(w),PFP=prev?factPeriod(prev):null,cW=cpa(w,FP);
-  const mesK=w.pt==='M'?monthKeyOf(w):String(w.we||w.ws).substring(0,7),DM=ddjjMes(mesK);
+  const mesK=w.pt==='M'?monthKeyOf(w):w.pt==='Q'?qnKeyOf(w).substring(0,7):String(w.we||w.ws).substring(0,7),DM=ddjjMes(mesK);
   const pctR=(n,t)=>t?Math.round(n/t*100):null;
   const iaPct=R?pctR(R.tipos.soloIA,R.total):null,iaPrev=PR?pctR(PR.tipos.soloIA,PR.total):null;
   const H=R&&R.handoff&&R.handoff.n?R.handoff:null;
-  const ttl=w.pt==='M'?'Mes de '+(w.fl||''):'Semana del '+wkDmy(w.ws)+' al '+wkDmy(w.we);
+  const ttl=w.pt==='M'?'Mes de '+(w.fl||''):(w.pt==='Q'?'Quincena del ':'Semana del ')+wkDmy(w.ws)+' al '+wkDmy(w.we);
   // Categorías: las 6 principales y el resto agrupado
   const tot=w.total||1,catE=Object.entries(w.cats||{}).filter(([c])=>!/^otr(os|a)\b/i.test(c.trim())).sort((a,b)=>b[1]-a[1]);
   const top=catE.slice(0,6),resto=w.total-top.reduce((s,x)=>s+x[1],0),restoN=Object.keys(w.cats||{}).length-top.length;
@@ -1996,11 +2003,11 @@ function buildWeeklySlides(w){
 
   // 4. Cómo facturaron los clientes (BO)
   if(FP&&FP.tot){
-    const p=FP.prev,word2=w.pt==='M'?'el mes anterior':'la semana anterior';
+    const p=FP.prev,word2=w.pt==='M'?'el mes anterior':w.pt==='Q'?'la quincena anterior':'la semana anterior';
     const rows=FACT_CANAL.filter(([k])=>FP.g[k]&&FP.g[k].n).map(([k,l,c])=>[k,l,c,FP.g[k]]).sort((a,b)=>b[3].n-a[3].n);const mx=Math.max(1,...rows.map(r=>r[3].n));
-    const SV=boData.servicios,sr=SV?(w.pt==='M'?(SV.meses||[]).find(r=>r[0]===monthKeyOf(w)):(SV.semanas||[]).find(r=>r[0]===boMonday(w.ws))):null;
+    const SV=boData.servicios,sr=SV?(w.pt==='M'?(SV.meses||[]).find(r=>r[0]===monthKeyOf(w)):w.pt==='Q'?(SV.quincenas||[]).find(r=>r[0]===qnKeyOf(w)):(SV.semanas||[]).find(r=>r[0]===boMonday(w.ws))):null;
     const LBL={varys:'WhatsApp, con la IA de Lannis',mcp_external:'ChatGPT o Claude conectados a Lannis',dashboard:'App web de Lannis'};
-    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Facturación</div><div class="wk-h">Cómo facturaron los clientes ${elp}</div><div class="wk-sub">Desde dónde emitieron sus facturas · autorizadas por ARCA · fuente: BO${FP.partial?' · <b>período en curso</b>':''}.</div>
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Facturación</div><div class="wk-h">Cómo facturaron los clientes ${elp}</div><div class="wk-sub">Desde dónde emitieron sus facturas · autorizadas por ARCA · fuente: BO${w.pt==='Q'?' · del '+wkDmy(qnRange(qnKeyOf(w))[0])+' al '+wkDmy(qnRange(qnKeyOf(w))[1]):''}${FP.partial?' · <b>período en curso, datos al '+boFecha()+'</b>':''}.</div>
       <div class="wk-cards c3">
         <div class="wk-card"><div class="l">Facturas emitidas</div><div class="v">${miles(FP.tot)}</div>${p&&!FP.partial?wkDelta(FP.tot,p.tot,'',false,word2):''}</div>
         <div class="wk-card p"><div class="l">Clientes que facturaron</div><div class="v">${FP.cl}</div><div class="s">de ${FP.activos} activos</div>${p&&!FP.partial?wkDelta(FP.cl,p.cl,'',false,word2):''}</div>
@@ -2018,16 +2025,24 @@ function buildWeeklySlides(w){
     const i0=inW.length?weeks.indexOf(inW[0]):-1,prevW=i0>=inW.length?weeks.slice(i0-inW.length,i0):[];
     const presIn=ws=>(D.presentadas||[]).filter(r=>ws.includes(r[0]));
     const movIn=ws=>(D.moves||[]).filter(r=>ws.includes(r[0])&&r[1]==='accountant').reduce((s,r)=>s+r[3],0);
-    const pr=presIn(inW),pN=pr.reduce((s,r)=>s+r[3],0),pP=prevW.length?presIn(prevW).reduce((s,r)=>s+r[3],0):null;
-    const mN=movIn(inW),mP=prevW.length?movIn(prevW):null;
+    let pr=presIn(inW),pN=pr.reduce((s,r)=>s+r[3],0),pP=prevW.length?presIn(prevW).reduce((s,r)=>s+r[3],0):null;
+    let mN=movIn(inW),mP=prevW.length?movIn(prevW):null;
+    if(D.presentadasDia&&D.movesDia){ // por día: mismo rango que facturación y campañas (semana lun-dom, quincena 1-15 / 16-fin o mes)
+      const RD=campRanges(w),inR=(d,[a,b])=>d>=a&&d<=b;
+      pr=D.presentadasDia.filter(r=>inR(r[0],RD.cur));pN=pr.reduce((s,r)=>s+r[3],0);
+      mN=D.movesDia.filter(r=>inR(r[0],RD.cur)).reduce((s,r)=>s+r[1],0);
+      const okP=weeks.length&&RD.prev[0]>=weeks[0]; // el BO guarda 12 semanas: si el período anterior empieza antes, no se compara
+      pP=okP?D.presentadasDia.filter(r=>inR(r[0],RD.prev)).reduce((s,r)=>s+r[3],0):null;
+      mP=okP?D.movesDia.filter(r=>inR(r[0],RD.prev)).reduce((s,r)=>s+r[1],0):null;
+    }
     const snap=D.snapshot||[],open=snap.filter(r=>ddjjOpenN(r)>0),nOpen=open.reduce((a,r)=>a+ddjjOpenN(r),0),px=sumC(snap,8),vc=sumC(snap,4),vm=sumC(snap,5);
     const byF={};pr.forEach(r=>{byF[r[1]]=(byF[r[1]]||0)+r[3];});const fE=Object.entries(byF).sort((a,b)=>b[1]-a[1]);const fM=Math.max(1,...fE.map(x=>x[1]));
     const oF={};open.forEach(r=>{const x=oF[r[0]]||(oF[r[0]]={n:0,v7:0,venc:0});x.n+=ddjjOpenN(r);x.v7+=r[5];x.venc+=r[4];});const oE=Object.entries(oF).sort((a,b)=>b[1].n-a[1].n);const oM=Math.max(1,...oE.map(x=>x[1].n));
     const cerrado=w.pt==='M'&&mesK<hoyIso().substring(0,7);
     const mesHtml=DM?`<div style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.25em;margin-bottom:.5em">${mesNombre(mesK)}: ${DM.p} de ${DM.n} presentadas${DM.p?(DM.pt===DM.p?', todas en término':', '+DM.pt+' en término'):''}${cerrado?'':' (hasta hoy)'}</div>
       ${wkStack([['Presentadas '+DM.p,DM.p,'var(--green)',DM.n],['Por vencer '+DM.pv,DM.pv,'var(--amber)',DM.n],['Vencidas sin presentar '+DM.venc,DM.venc,'var(--red)',DM.n]])}`:'';
-    const cards=[`<div class="wk-card g"><div class="l">Presentadas ${dlp}</div><div class="v">${pN}</div><div class="s">llegaron a presentada o más</div>${pP!=null?wkDelta(pN,pP,'',false,pl||'el período anterior'):''}</div>`,
-      `<div class="wk-card"><div class="l">Cambios de estado del equipo</div><div class="v">${mN}</div><div class="s">movimientos en el BO</div>${mP!=null?wkDelta(mN,mP,'',false,pl||'el período anterior'):''}</div>`];
+    const cards=[`<div class="wk-card g"><div class="l">Presentadas ${dlp}</div><div class="v">${pN}</div><div class="s">llegaron a presentada o más</div>${pP!=null?wkDelta(pN,pP,'',false,(w.pt==='M'?'el mes anterior':w.pt==='Q'?'la quincena anterior':'la semana anterior')):''}</div>`,
+      `<div class="wk-card"><div class="l">Cambios de estado del equipo</div><div class="v">${mN}</div><div class="s">movimientos en el BO</div>${mP!=null?wkDelta(mN,mP,'',false,(w.pt==='M'?'el mes anterior':w.pt==='Q'?'la quincena anterior':'la semana anterior')):''}</div>`];
     if(DM&&DM.dias!=null)cards.push(`<div class="wk-card p"><div class="l">Días antes del vencimiento</div><div class="v">${String(DM.dias).replace('.',',')}</div><div class="s">promedio, en ${mesNombre(mesK).toLowerCase()}</div></div>`);
     if(!cerrado)cards.push(`<div class="wk-card ${vc?'r':vm?'a':'g'}"><div class="l">Sin presentar hoy</div><div class="v">${nOpen}</div><div class="s">${vm} vencen antes del ${wkDmy(fin)} · ${vc} vencida${vc===1?'':'s'}</div></div>`);
     slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — DDJJ e impuestos</div><div class="wk-h">DDJJ: cómo vamos con el mes</div><div class="wk-sub">Clientes propios de Lannis (RI, SAS y Monotributo plus). Fuente: BO, al ${boFecha(D.generado)}${nMan?', más '+nMan+' cargada'+(nMan===1?'':'s')+' a mano':''}.</div>
@@ -2045,7 +2060,7 @@ function buildWeeklySlides(w){
     const C=boData.campanias,win=C.ventanaDias||14;
     const RG=campRanges(w),grs=(C.grupos||[]).map(g=>({g,c:campRange(g,...RG.cur),p:campRange(g,...RG.prev)})).filter(x=>x.c.activo);
     if(grs.length){
-      const ana=campAnalisis(RG.tipo,RG.key),pw=RG.tipo==='mensual'?'el mes anterior':'la semana anterior';
+      const ana=campAnalisis(RG.tipo,RG.key),pw=RG.tipo==='mensual'?'el mes anterior':RG.tipo==='quincenal'?'la quincena anterior':'la semana anterior';
       const dPct=(c,p)=>p?`<span style="color:var(--${c>=p?'green':'red'})">${c>=p?'+':''}${Math.round((c-p)/p*100)}%</span>`:'<span style="color:var(--ink3)">nuevo</span>';
       const ap=x=>x.dl>=20&&x.op<=x.dl?x.op/x.dl*100:null;
       grs.forEach(x=>{const L=campLinks(x.g.templates.map(t=>t.template),...RG.cur);x.baja=L&&L.BAJA?L.BAJA.p:0;x.lt=linkTot(L);x.int=Math.max(0,x.lt-x.baja);});
@@ -2617,7 +2632,7 @@ function compExtraHtml(cols,lbls){
     return`<tr><td style="font-weight:500">${wkEsc(cat)}</td>${vals.map((v,i)=>`<td class="r">${v?`<span style="${i===0?'font-weight:600;color:var(--accent)':''}">${v.p.toFixed(0)}%</span> <span style="font-size:10px;color:var(--ink3)">de ${v.t}</span>`:'—'}</td>`).join('')}</tr>`;}).join('');
   return `<div class="card"><div class="card-header"><div><div class="card-title">Atención, derivación, calidad y negocio</div><div class="card-sub">El punto de color indica si el período base (en violeta) está mejor <span style="color:var(--green)">●</span> o peor <span style="color:var(--red)">●</span> que cada período comparado</div></div></div>
     <table class="tbl">${head}<tbody>${body}</tbody></table>
-    ${miss?'<div class="bo-note">“—” = sin dato para ese período: se cargó sin el CSV de mensajes o antes de que existieran estas métricas (volvé a subirlo con los dos CSV), o el BO no tiene ese mes o semana (guarda 6 meses y 12 semanas; las quincenas no tienen datos del BO).</div>':''}</div>
+    ${miss?'<div class="bo-note">“—” = sin dato para ese período: se cargó sin el CSV de mensajes o antes de que existieran estas métricas (volvé a subirlo con los dos CSV), o el BO no tiene ese período (guarda 6 meses, 12 quincenas y 12 semanas).</div>':''}</div>
   ${cats.length?`<div class="card"><div class="card-header"><div><div class="card-title">Qué resuelve la IA sola, por categoría</div><div class="card-sub">% de conversaciones de cada tema sin que escriba un agente · temas con 5 o más conversaciones en el período base</div></div></div>
     <table class="tbl"><thead><tr><th>Categoría</th>${cols.map((c,i)=>`<th class="r" style="${i===0?'color:var(--accent);font-weight:700':''}">${lbls[i]}</th>`).join('')}</tr></thead><tbody>${catBody}</tbody></table></div>`:''}`;
 }
@@ -3012,6 +3027,7 @@ function renderGlosario(){
       title:'📊 Presentaciones Weekly y Mensual',
       desc:'Orden: resumen en 30 segundos, qué y cuándo consultan, cómo se atendió, cómo facturaron, DDJJ del mes, campañas (tabla y una slide por campaña manual) y cierre. El Mensual suma la tendencia y los servicios del mes. Lo que se mide por persona y “Qué piden los clientes” quedan solo en el dashboard.',
       items:[
+        {term:'Semana, quincena o mes',formula:'lo decide el largo del export de Respond: hasta 10 días = semana, 11 a 20 = quincena, más = mes',desc:'Las semanas y quincenas van en el Weekly; los meses, en el Mensual. Los datos del BO (facturación, DDJJ y campañas) se toman del mismo tipo de período: semana de lunes a domingo, quincena calendario (1 al 15 o 16 a fin de mes, la que ocupa la mayor parte del export) o mes. Si el período sigue en curso, se muestran los datos al día de la última actualización. No importa si el export se sube antes o después de la actualización de los lunes.'},
         {term:'Objetivos del semáforo',formula:'OBJ en el código: espera 10 min · atendidas en < 10 min 90% · resueltas en el día 80%',desc:'Verde si cumple; amarillo si está cerca (hasta 3 veces el objetivo de espera, o hasta 15 puntos abajo); rojo si no.'},
         {term:'Espera para hablar con una persona',formula:'mediana de (primer mensaje de un agente − último mensaje de la IA), cuando la IA deriva',desc:'En reloj real. Requiere el CSV de mensajes. Reemplaza a la 1ª respuesta, que incluye al bot y por eso casi siempre da segundos.'},
         {term:'Atendidas por una persona en < 10 min',formula:'conversaciones en horario hábil con mensaje de un agente que lo tuvieron dentro de los 10 min',desc:'Se cuenta desde que la IA deriva o, si la conversación fue directo a una persona, desde el primer mensaje del cliente.'},
@@ -3043,7 +3059,7 @@ function renderGlosario(){
         {term:'Atención real',formula:'igual que en Bot y demanda: quién escribió en cada conversación',desc:'Necesita que el período se haya cargado con los dos CSV (conversaciones + mensajes).'},
         {term:'Derivación',formula:'pase IA → agente (reloj real), espera de más de 1 h, respuesta del agente una vez asignado, reasignaciones',desc:'Si el pase empeora pero el agente asignado sigue respondiendo rápido, el problema está en la asignación.'},
         {term:'Calidad',formula:'vuelven en menos de 24 h, sin respuesta, resolución de más de 2 h hábiles, fuera de horario',desc:'Fuera de horario no tiene “mejor”: describe la demanda.'},
-        {term:'Negocio (BO)',formula:'facturas, clientes que facturaron, % por WhatsApp con IA, clientes activos, consultas por cliente activo',desc:'Sale de data/bo.json, que guarda 6 meses y 12 semanas.'},
+        {term:'Negocio (BO)',formula:'facturas, clientes que facturaron, % por WhatsApp con IA, clientes activos, consultas por cliente activo',desc:'Sale de data/bo.json, que guarda 6 meses, 12 quincenas (1 al 15 y 16 a fin de mes) y 12 semanas.'},
         {term:'IA por categoría',formula:'% de conversaciones del tema sin que escriba un agente',desc:'Sirve para ver si un cambio en el bot mejoró un tema puntual.'},
         {term:'Evolución',formula:'una métrica a elegir en los últimos 12 períodos del mismo tipo',desc:'No hace falta seleccionar períodos; los que no tienen dato quedan como hueco.'}
       ]

@@ -11,7 +11,9 @@ Las consultas se corren con la herramienta run_readonly_query del MCP de Lannis
      valor de la columna j (o la respuesta completa del MCP) en scripts/bo/out/<nombre>.json.
   3. (Opcional) Escribir el análisis de campañas en scripts/bo/out/analisis.json:
      {"semanal": {"periodo": "YYYY-MM-DD" (lunes de la semana), "puntos": ["...", ...]},
-      "mensual": {"periodo": "YYYY-MM", "puntos": ["...", ...]}}   (cualquiera de las dos claves)
+      "quincenal": {"periodo": "YYYY-MM-1" (1 al 15) o "YYYY-MM-2" (16 a fin de mes), "puntos": [...]},
+      "mensual": {"periodo": "YYYY-MM", "puntos": ["...", ...]}}   (cualquiera de las claves; "quincenal"
+     también puede ser una lista de esos objetos, para escribir la quincena en curso y la que acaba de cerrar)
   4. python3 scripts/bo/build.py build
      Valida los resultados y escribe data/bo.json. Nunca incluye CUITs, emails ni
      nombres de clientes: solo agregados. El análisis se suma al historial (últimos 12 de cada tipo).
@@ -68,12 +70,12 @@ PII = [re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), re.compile(r"\b\d{2}-?\d{8}-?\d\b
 
 
 def merge_analisis(prev):
-    hist = {"semanal": dict((prev or {}).get("semanal") or {}), "mensual": dict((prev or {}).get("mensual") or {})}
+    hist = {t: dict((prev or {}).get(t) or {}) for t in ("semanal", "quincenal", "mensual")}
     p = OUT / "analisis.json"
     if p.exists():
         new = json.loads(p.read_text(encoding="utf-8"))
-        for tipo, fmt in (("semanal", r"^\d{4}-\d{2}-\d{2}$"), ("mensual", r"^\d{4}-\d{2}$")):
-            a = new.get(tipo)
+        for tipo, fmt in (("semanal", r"^\d{4}-\d{2}-\d{2}$"), ("quincenal", r"^\d{4}-\d{2}-[12]$"), ("mensual", r"^\d{4}-\d{2}$")):
+          for a in (new.get(tipo) if isinstance(new.get(tipo), list) else [new.get(tipo)]):
             if not a:
                 continue
             per, puntos = str(a.get("periodo", "")), a.get("puntos") or []
@@ -136,15 +138,15 @@ def build():
         assert isinstance(camp.get(k), (list, type(None))), f"campanias.{k} inválido"
     for k in ("snapshot", "periodos", "excluidas"):
         assert k in est, f"ddjj_estado sin {k}"
-    for k in ("stagesBySeg", "stagesByFam", "presentadas", "moves", "team"):
+    for k in ("stagesBySeg", "stagesByFam", "presentadas", "presentadasDia", "movesDia", "moves", "team"):
         assert k in sem, f"ddjj_semanal sin {k}"
     for k in ("total", "daily"):
         assert isinstance(cli.get(k), (list, type(None))), f"clics.{k} inválido"
     for r in (cli.get("total") or []) + (cli.get("daily") or []):
         assert not re.search(r"@|%40|\?|=", str(r[1])), f"clics: un destino parece tener datos personales: {r[1][:60]}"
-    for k in ("semanas", "meses", "activosHoy"):
+    for k in ("semanas", "meses", "quincenas", "activosHoy"):
         assert k in fac, f"facturacion sin {k}"
-    for k in ("semanas", "meses", "recat", "etapas"):
+    for k in ("semanas", "meses", "quincenas", "recat", "etapas"):
         assert k in srv, f"servicios sin {k}"
 
     now = datetime.now(ART)

@@ -6,6 +6,8 @@
 --         4 cerrada (PAGADA, COMPLETADA)
 -- stagesBySeg / stagesByFam: [semana, segmento o familia, e0, e1, e2, e3, e4]
 -- presentadas: [semana, familia, segmento, obligaciones que llegaron a presentada o más por primera vez]
+-- presentadasDia: [día (hora de Argentina), familia, segmento, n] · movesDia: [día, cambios de estado hechos por el equipo]
+--   (para quincenas y meses: se suman los días del período)
 -- moves: [semana, quién (accountant = equipo, user = cliente, system), estado destino, cambios]
 -- team: [semana, persona del equipo, cambios de estado, otras acciones (documentos, revisiones, filas)]
 WITH ob AS (
@@ -35,6 +37,8 @@ SELECT json_build_object(
  'stagesBySeg', (SELECT json_agg(json_build_array(to_char(ws,'YYYY-MM-DD'),seg,c0,c1,c2,c3,c4) ORDER BY ws,seg) FROM (SELECT ws,seg,count(*) FILTER (WHERE e=0) c0,count(*) FILTER (WHERE e=1) c1,count(*) FILTER (WHERE e=2) c2,count(*) FILTER (WHERE e=3) c3,count(*) FILTER (WHERE e=4) c4 FROM stg GROUP BY 1,2) a),
  'stagesByFam', (SELECT json_agg(json_build_array(to_char(ws,'YYYY-MM-DD'),fam,c0,c1,c2,c3,c4) ORDER BY ws,fam) FROM (SELECT ws,fam,count(*) FILTER (WHERE e=0) c0,count(*) FILTER (WHERE e=1) c1,count(*) FILTER (WHERE e=2) c2,count(*) FILTER (WHERE e=3) c3,count(*) FILTER (WHERE e=4) c4 FROM stg GROUP BY 1,2) b),
  'presentadas', (SELECT json_agg(json_build_array(w,fam,seg,n) ORDER BY w,fam,seg) FROM (SELECT to_char(date_trunc('week',f.t),'YYYY-MM-DD') w, ob.fam, ob.seg, count(*) n FROM firstpres f JOIN ob ON ob.id=f."obligationId" WHERE f.t >= date_trunc('week', now()) - interval '11 weeks' GROUP BY 1,2,3) c),
+ 'presentadasDia', (SELECT json_agg(json_build_array(d,fam,seg,n) ORDER BY d,fam,seg) FROM (SELECT to_char(f.t AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires','YYYY-MM-DD') d, ob.fam, ob.seg, count(*) n FROM firstpres f JOIN ob ON ob.id=f."obligationId" WHERE f.t >= date_trunc('week', now()) - interval '11 weeks' GROUP BY 1,2,3) cd),
+ 'movesDia', (SELECT json_agg(json_build_array(d,n) ORDER BY d) FROM (SELECT to_char("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Argentina/Buenos_Aires','YYYY-MM-DD') d, count(*) n FROM ev WHERE action='status_change' AND "performedBy"='accountant' GROUP BY 1) md),
  'moves', (SELECT json_agg(json_build_array(w,actor,"toStatus",n) ORDER BY w,actor,"toStatus") FROM (SELECT to_char(w,'YYYY-MM-DD') w, "performedBy" actor, "toStatus", count(*) n FROM ev WHERE action='status_change' GROUP BY 1,2,3) d),
  'team', (SELECT json_agg(json_build_array(w,who,sc,oth) ORDER BY w,who) FROM (SELECT to_char(w,'YYYY-MM-DD') w,
      CASE WHEN "performerName" IS NULL THEN 'Equipo (sin nombre)' WHEN "performerName" ILIKE '%@%' THEN initcap(replace(split_part(lower("performerName"),'@',1),'.',' ')) ELSE translate("performerName",'áéíóúÁÉÍÓÚ','aeiouAEIOU') END who,
