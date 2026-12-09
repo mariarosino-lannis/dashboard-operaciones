@@ -12,7 +12,8 @@ Las consultas se corren con la herramienta run_readonly_query del MCP de Lannis
   3. (Opcional) Escribir el análisis de campañas en scripts/bo/out/analisis.json:
      {"semanal": {"periodo": "YYYY-MM-DD" (lunes de la semana), "puntos": ["...", ...]},
       "quincenal": {"periodo": "YYYY-MM-1" (1 al 15) o "YYYY-MM-2" (16 a fin de mes), "puntos": [...]},
-      "mensual": {"periodo": "YYYY-MM", "puntos": ["...", ...]}}   (cualquiera de las claves; "quincenal"
+      "mensual": {"periodo": "YYYY-MM", "puntos": ["...", ...]},
+      "anual": {"periodo": "YYYY", "puntos": ["...", ...]}}   (cualquiera de las claves; "quincenal"
      también puede ser una lista de esos objetos, para escribir la quincena en curso y la que acaba de cerrar)
   4. python3 scripts/bo/build.py build
      Valida los resultados y escribe data/bo.json. Nunca incluye CUITs, emails ni
@@ -28,7 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BO = ROOT / "scripts" / "bo"
 OUT = BO / "out"
 DATA = ROOT / "data" / "bo.json"
-QUERIES = ["campanias", "ddjj_estado", "ddjj_semanal", "facturacion", "clics", "servicios"]
+QUERIES = ["campanias", "ddjj_estado", "ddjj_semanal", "facturacion", "clics", "servicios", "anual"]
+OPCIONALES = {"anual"}  # si falta el resultado, se mantiene el de la corrida anterior
 ART = timezone(timedelta(hours=-3))
 
 
@@ -54,6 +56,8 @@ def render():
 
 def load(q):
     p = OUT / f"{q}.json"
+    if not p.exists() and q in OPCIONALES:
+        return None
     if not p.exists():
         sys.exit(f"Falta {p}: corré scripts/bo/out/{q}.sql con run_readonly_query y guardá el resultado ahí.")
     v = json.loads(p.read_text(encoding="utf-8"))
@@ -70,11 +74,11 @@ PII = [re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), re.compile(r"\b\d{2}-?\d{8}-?\d\b
 
 
 def merge_analisis(prev):
-    hist = {t: dict((prev or {}).get(t) or {}) for t in ("semanal", "quincenal", "mensual")}
+    hist = {t: dict((prev or {}).get(t) or {}) for t in ("semanal", "quincenal", "mensual", "anual")}
     p = OUT / "analisis.json"
     if p.exists():
         new = json.loads(p.read_text(encoding="utf-8"))
-        for tipo, fmt in (("semanal", r"^\d{4}-\d{2}-\d{2}$"), ("quincenal", r"^\d{4}-\d{2}-[12]$"), ("mensual", r"^\d{4}-\d{2}$")):
+        for tipo, fmt in (("semanal", r"^\d{4}-\d{2}-\d{2}$"), ("quincenal", r"^\d{4}-\d{2}-[12]$"), ("mensual", r"^\d{4}-\d{2}$"), ("anual", r"^\d{4}$")):
           for a in (new.get(tipo) if isinstance(new.get(tipo), list) else [new.get(tipo)]):
             if not a:
                 continue
@@ -133,7 +137,11 @@ def contenidos(prev):
 
 def build():
     cfg = config()
-    camp, est, sem, fac, cli, srv = (load(q) for q in QUERIES)
+    camp, est, sem, fac, cli, srv, anu = (load(q) for q in QUERIES)
+    if anu is not None:
+        for k in ("anio", "fact", "factAnio", "veps", "vepsAnio", "ddjj", "ddjjFam", "ddjjAnio", "clientes"):
+            assert k in anu, f"anual sin {k}"
+        assert all(re.match(r"^\d{4}-\d{2}$", str(r[0])) for r in (anu.get("fact") or []) + (anu.get("clientes") or [])), "anual: meses inválidos"
     for k in ("funnel", "daily"):
         assert isinstance(camp.get(k), (list, type(None))), f"campanias.{k} inválido"
     for k in ("snapshot", "periodos", "excluidas"):
@@ -193,6 +201,7 @@ def build():
         "servicios": srv,
         "analisis": merge_analisis(prev.get("analisis")),
         "contenidos": contenidos(prev),
+        "anual": ({**anu, "generado": now.strftime("%Y-%m-%dT%H:%M:%S-03:00")} if anu is not None else prev.get("anual")),
     }
     DATA.parent.mkdir(parents=True, exist_ok=True)
     DATA.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

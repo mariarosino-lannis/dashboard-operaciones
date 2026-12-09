@@ -23,6 +23,9 @@ Solo agregados: conteos por campaña, por impuesto, por segmento y por persona d
 - `ddjj.presentadasDia` / `ddjj.movesDia`: presentadas y cambios de estado del equipo por día, para que la slide de DDJJ
   cuente exactamente la semana, la quincena o el mes que se presenta.
 - `ddjj.meses`: cumplimiento por mes de vencimiento (vencen, presentadas, en término, vencidas, por vencer, días de anticipación).
+- `anual` (consulta `anual.sql`): el año en curso mes a mes desde el 1 de enero: facturas por canal y clientes activos al
+  cierre, VEPs, cumplimiento de DDJJ por mes de vencimiento, DDJJ presentadas por impuesto, altas y bajas de clientes propios,
+  y los totales del año. Es para la pestaña **Anual**. Si un lunes la consulta no corre, `build.py` mantiene la anterior.
 
 ## Atribución de conversiones
 
@@ -64,6 +67,10 @@ La actualización de los lunes escribe 3 a 6 puntos sobre las campañas de la se
 pestaña Campañas. Se guarda el historial de los últimos 12 de cada tipo. `build.py` rechaza cualquier
 punto que tenga algo parecido a un email, un CUIT o un teléfono.
 
+El último lunes de diciembre la actualización escribe además el análisis del año (`analisis.anual`, clave `YYYY`):
+6 a 8 puntos sobre atención, facturación, DDJJ, campañas y contenidos. Va en la slide "Lo que nos dejó el año" de la
+pestaña Anual.
+
 ## Sumar o sacar campañas
 
 Editar `scripts/bo/campanias.json`. Cada grupo es una campaña y cada template, un segmento.
@@ -100,3 +107,11 @@ El tipo de presentación lo decide el export de Respond que se sube (hasta 10 d�
 Los datos del BO están para los tres tipos, así que no hace falta avisar nada ni subir el export antes de la actualización:
 la quincena se cruza con la quincena calendario (1 al 15 o 16 a fin de mes) que ocupa la mayor parte del export.
 El análisis escrito tiene `semanal`, `quincenal` (clave `YYYY-MM-1` o `YYYY-MM-2`) y `mensual`.
+
+## Presentación Anual
+
+La pestaña **Anual** arma el resumen del año para la reunión del último lunes de diciembre, con el mismo formato PPT que
+Weekly y Mensual: el año en números, consultas mes a mes (de los períodos cargados en el dashboard: el export mensual
+si está, si no la suma de quincenas o semanas de ese mes), clientes y facturación, DDJJ / VEPs / recategorizaciones,
+campañas de email, contenidos publicados y el análisis del año. Los hitos y lo que viene se cargan a mano abajo de las
+slides (se guardan en el navegador). Los números de suscripciones y MRR oficiales son los del Scoreboard.

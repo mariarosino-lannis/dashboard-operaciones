@@ -325,6 +325,7 @@ body{font-family:'Inter',sans-serif;background:var(--paper);color:var(--ink);min
     <div class="nav-item on" onclick="showTab('resumen',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>Resumen</div>
     <div class="nav-item" onclick="showTab('weekly',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5 14h6M8 11.5V14"/></svg>Weekly</div>
     <div class="nav-item" onclick="showTab('mensual',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>Mensual</div>
+    <div class="nav-item" onclick="showTab('anual',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 13.5h12"/><path d="M3.5 11V8M6.5 11V5.5M9.5 11V7M12.5 11V3"/></svg>Anual</div>
     <div class="nav-item" onclick="showTab('categorias',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 2v6l4 2"/></svg>Categorías</div>
     <div class="nav-item" onclick="showTab('tiempos',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 2"/></svg>Tiempos & SLA</div>
     <div class="nav-item" onclick="showTab('capacidad',this)"><svg class="ni" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12h3V6H2zM6 12h3V3H6zM10 12h3V8h-3z"/></svg>Capacidad</div>
@@ -393,6 +394,7 @@ body{font-family:'Inter',sans-serif;background:var(--paper);color:var(--ink);min
     <div class="tab-btn on" onclick="showTab('resumen',this)">Resumen</div>
     <div class="tab-btn" onclick="showTab('weekly',this)">Weekly</div>
     <div class="tab-btn" onclick="showTab('mensual',this)">Mensual</div>
+    <div class="tab-btn" onclick="showTab('anual',this)">Anual</div>
     <div class="tab-btn" onclick="showTab('categorias',this)">Categorías</div>
     <div class="tab-btn" onclick="showTab('tiempos',this)">Tiempos & SLA</div>
     <div class="tab-btn" onclick="showTab('capacidad',this)">Capacidad</div>
@@ -448,6 +450,7 @@ body{font-family:'Inter',sans-serif;background:var(--paper);color:var(--ink);min
     <!-- WEEKLY -->
     <div id="tab-weekly" class="tab-c"><div id="wkContent"></div></div>
     <div id="tab-mensual" class="tab-c"><div id="mnContent"></div></div>
+    <div id="tab-anual" class="tab-c"><div id="anContent"></div></div>
     <div id="wkOv"><div class="wk-stage" id="wkStage"></div><div class="wk-bar-nav"><button class="wk-btn" onclick="wkStep(-1)">← Anterior</button><span id="wkCount" style="font-size:12px;color:var(--ink3)"></span><span><button class="wk-btn" onclick="wkStep(1)">Siguiente →</button> <button class="wk-btn" onclick="wkClose()">Salir (Esc)</button></span></div></div>
 
     <!-- BOT Y DEMANDA -->
@@ -1475,14 +1478,14 @@ async function fetchBO(){
     boData=nd;}
   catch(e){if(!boData)boData=null;}
   renderCampanias();renderDdjj();renderFacturacion();
-  if(allWeeks.length)renderDecks();
+  if(allWeeks.length)renderDecks();else renderAnual();
 }
 function boMissing(){return`<div class="card"><div class="card-title">Sin datos del BO</div><div class="card-sub" style="margin-top:6px">No se pudo leer <code>data/bo.json</code>. Lo genera la tarea programada que consulta el BO de Lannis (ver <code>scripts/bo/README.md</code> en el repo).</div></div>`;}
 
 // Facturación por canal y clientes activos (semanal y mensual)
 const FACT_CANAL=[['varys','WhatsApp con IA','#10b981'],['mcp_external','IA externa (MCP)','#14b8a6'],['dashboard','App web','#6366f1'],['integ','Integraciones','#f59e0b'],['bulk_upload','Carga masiva','#8b5cf6'],['recurring','Recurrentes','#ec4899'],['backoffice','Equipo (backoffice)','#a1a1aa'],['otro','Sin dato de canal','#d4d4d8']];
-const FACT_SRC={varys:'varys',mcp_external:'mcp_external',dashboard:'dashboard',mercadolibre:'integ',tiendanube:'integ',mercadopago:'integ',bulk_upload:'bulk_upload',recurring:'recurring',backoffice:'backoffice'};
-const FACT_INTEG={mercadolibre:'Mercado Libre',tiendanube:'Tiendanube',mercadopago:'Mercado Pago'};
+const FACT_SRC={varys:'varys',mcp_external:'mcp_external',dashboard:'dashboard',mercadolibre:'integ',tiendanube:'integ',mercadopago:'integ',clover:'integ',service_api:'integ',bulk_upload:'bulk_upload',recurring:'recurring',backoffice:'backoffice',mcp_internal:'backoffice'};
+const FACT_INTEG={mercadolibre:'Mercado Libre',tiendanube:'Tiendanube',mercadopago:'Mercado Pago',clover:'Clover',service_api:'API'};
 let factMode='M';
 function factGroups(obj){const g={};Object.entries(obj||{}).forEach(([s,v])=>{const k=FACT_SRC[s]||'otro';const o=g[k]||(g[k]={n:0,cl:0,det:{}});o.n+=v[0];o.cl+=v[1];if(k==='integ')o.det[FACT_INTEG[s]||s]=v;});return g;}
 function factRow(r){if(!r)return null;const g=factGroups(r[2]);const tot=Object.values(g).reduce((s,o)=>s+o.n,0);const v=g.varys||{n:0,cl:0},m=g.mcp_external||{n:0,cl:0};
@@ -2194,15 +2197,16 @@ function buildWeeklySlides(w){
 // Dos presentaciones: Weekly (períodos semanales y quincenales) y Mensual (períodos mensuales).
 // Cada una muestra el período elegido en su lista; por defecto, el de la barra lateral si es de su tipo, o el más reciente.
 const DECK={S:{el:'wkContent',sel:null,word:'semanal',none:'Todavía no hay ningún período semanal cargado. Subí el CSV de conversaciones de una semana (junto con el de mensajes) con “Cargar conversaciones”: el dashboard detecta solo que es semanal.'},
+            A:{el:'anContent',sel:null,word:'anual',none:''},
             M:{el:'mnContent',sel:null,word:'mensual',none:'Todavía no hay ningún período mensual cargado. Subí el CSV de conversaciones de un mes (junto con el de mensajes) con “Cargar conversaciones”: el dashboard detecta solo que es mensual.'}};
-const deckSlides={S:[],M:[]};
+const deckSlides={S:[],M:[],A:[]};
 function deckKind(w){return w&&w.pt==='M'?'M':'S';}
 function deckPeriods(k){return allWeeks.filter(w=>deckKind(w)===k).sort((a,b)=>String(b.ws).localeCompare(String(a.ws)));}
 function deckW(k){const L=deckPeriods(k);if(!L.length)return null;const a=allWeeks[activeIdx];return L.find(w=>String(w.id)===String(DECK[k].sel))||(a&&deckKind(a)===k?a:L[0]);}
 function deckPrev(w){return allWeeks.filter(x=>x!==w&&x.pt===w.pt&&String(x.ws)<String(w.ws)).sort((a,b)=>String(b.ws).localeCompare(String(a.ws)))[0]||null;}
 function setDeck(k,id){DECK[k].sel=id;renderDeck(k);}
-function renderDecks(){renderDeck('S');renderDeck('M');}
-function renderDeck(k){renderDeck0(k);requestAnimationFrame(()=>pptFit(document.getElementById(DECK[k].el)));}
+function renderDecks(){renderDeck('S');renderDeck('M');renderAnual();}
+function renderDeck(k){if(k==='A'){renderAnual();return;}renderDeck0(k);requestAnimationFrame(()=>pptFit(document.getElementById(DECK[k].el)));}
 function renderDeck0(k){
   const D=DECK[k],el=document.getElementById(D.el);if(!el)return;
   const w=deckW(k);
@@ -2217,6 +2221,197 @@ function renderDeck0(k){
     <div>${notes.map((n,i)=>`<div class="wk-ed-row"><input value="${wkEsc(n.t)}" placeholder="Título (ej: Confección de IIBB)" onchange="wkEdit('${k}',${i},'t',this.value)"><input value="${wkEsc(n.d)}" placeholder="Descripción" onchange="wkEdit('${k}',${i},'d',this.value)"><button class="wk-btn" onclick="wkDel('${k}',${i})">✕</button></div>`).join('')}</div>
     <div style="display:flex;gap:8px;margin-top:6px"><button class="wk-btn" onclick="wkAdd('${k}')">+ Agregar punto</button>${prev&&wkGetNotes(prev).length&&!notes.length?`<button class="wk-btn" onclick="wkCopyPrev('${k}')">Copiar del período anterior</button>`:''}</div></div>`;
 }
+// ── Anual: el año de Operaciones, para presentar el último lunes de diciembre ──
+// Respond (Supabase): por mes usa el período mensual cargado; si no hay, suma las quincenas o las semanas de ese mes.
+// BO (boData.anual): facturación, VEPs, DDJJ y clientes mes a mes desde el 1 de enero. Campañas y contenidos: lo que hay desde que arrancaron.
+const MES3=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const anMes=k=>MES3[+k.substring(5)-1];
+function anYear(){return boData&&boData.anual&&boData.anual.anio||new Date(Date.now()-3*3600e3).getUTCFullYear();}
+function anRespond(y){
+  const out=[];
+  for(let m=1;m<=12;m++){
+    const key=y+'-'+String(m).padStart(2,'0');
+    let L=allWeeks.filter(x=>x.pt==='M'&&monthKeyOf(x)===key),src='mes';
+    if(!L.length){L=allWeeks.filter(x=>x.pt==='Q'&&qnKeyOf(x).startsWith(key));src='quincenas';}
+    if(!L.length){L=allWeeks.filter(x=>x.pt==='S'&&monthKeyOf(x)===key);src='semanas';}
+    if(!L.length){out.push({key,src:null});continue;}
+    L=[...L].sort((a,b)=>String(b.id).localeCompare(String(a.id)));if(src==='mes')L=[L[0]];
+    const o={key,src,n:L.length,total:0,totalH:0,cats:{},ia:0,iaT:0,espN:0,espS:0,frtS:0,frtN:0,sd:0};
+    L.forEach(x=>{o.total+=x.total||0;o.totalH+=x.totalH||0;o.sd+=x.sdTotal||0;
+      Object.entries(x.cats||{}).forEach(([c,v])=>{o.cats[c]=(o.cats[c]||0)+v;});
+      const R=x.ops&&x.ops.real;if(R&&R.total){o.ia+=R.tipos.soloIA||0;o.iaT+=R.total;if(R.handoff&&R.handoff.n){o.espS+=R.handoff.med*R.handoff.n;o.espN+=R.handoff.n;}}
+      if(x.frtMed){o.frtS+=x.frtMed*(x.totalH||1);o.frtN+=(x.totalH||1);}});
+    o.iaPct=o.iaT?Math.round(o.ia/o.iaT*100):null;o.esp=o.espN?o.espS/o.espN:null;o.frt=o.frtN?o.frtS/o.frtN:null;
+    o.top=Object.entries(o.cats).filter(([c])=>!/^otr(os|a)\b/i.test(c.trim())).sort((a,b)=>b[1]-a[1])[0]||null;
+    out.push(o);
+  }
+  return out;
+}
+// Barras verticales simples (divs: se copian bien como imagen)
+function anCols(D,opt={}){const mx=Math.max(1,...D.map(d=>(d.parts?d.parts.reduce((s,p)=>s+p[0],0):d.v)||0));const h=opt.h||9;
+  return`<div style="display:grid;grid-template-columns:repeat(${D.length},1fr);gap:.45em;align-items:end;height:${h+2.6}em">${D.map(d=>{const tot=d.parts?d.parts.reduce((s,p)=>s+p[0],0):d.v||0;
+    return`<div style="display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;height:100%;min-width:0">
+      <div style="text-align:center;font-size:.78em;color:var(--ink2);margin-bottom:.2em">${tot?(opt.fmt?opt.fmt(tot,d):miles(tot)):''}</div>
+      <div style="display:flex;flex-direction:column-reverse;height:${(tot/mx*h).toFixed(2)}em;border-radius:.25em .25em 0 0;overflow:hidden;background:${d.parts?'transparent':(d.c||'var(--accent)')}">${d.parts?d.parts.filter(p=>p[0]).map(p=>`<i style="display:block;height:${(p[0]/tot*100).toFixed(1)}%;background:${p[1]}" title="${wkEsc(p[2]||'')}: ${p[0]}"></i>`).join(''):''}</div>
+      <div style="text-align:center;font-size:.78em;color:var(--ink3);margin-top:.25em;white-space:nowrap">${wkEsc(d.l)}</div></div>`;}).join('')}</div>`;}
+const anBul=(t,c)=>`<div class="wk-bul" style="padding:.32em 0"><div class="bar" style="background:${c||'var(--accent)'}"></div><div><span class="t" style="color:var(--ink2)">${wkEsc(t)}</span></div></div>`;
+function buildAnualSlides(){
+  const A=boData&&boData.anual,y=anYear(),slides=[],hoy=hoyIso(),mesHoy=hoy.substring(0,7);
+  const RS=anRespond(y),RD=RS.filter(r=>r.src);
+  const enCurso=String(y)===hoy.substring(0,4);
+  const corte=enCurso?' (al '+wkDmy(hoy)+')':'';
+  const sumR=k=>RD.reduce((s,r)=>s+(r[k]||0),0);
+  const F=A?(A.fact||[]).map(factRow):[],Fok=F.filter(r=>r&&r.g&&!(r.g.otro&&r.g.otro.cl>r.cl*0.2)); // meses con canal registrado (el canal se guarda desde junio)
+  const fa=A&&A.factAnio||null,va=A&&A.vepsAnio||null,da=A&&A.ddjjAnio||null;
+  const DJ=(A&&A.ddjj||[]).filter(r=>r[0]<=mesHoy),djN=DJ.reduce((s,r)=>s+r[2],0),djT=DJ.reduce((s,r)=>s+r[3],0),djV=DJ.reduce((s,r)=>s+r[4],0);
+  const CL=A&&A.clientes||[],altas=CL.reduce((s,r)=>s+r[1],0),bajas=CL.reduce((s,r)=>s+r[2],0);
+  const act0=F[0]&&F[0].activos,act1=F.length&&F[F.length-1].activos;
+  const wa0=Fok[0],wa1=Fok.length?(enCurso&&Fok[Fok.length-1].key===mesHoy&&Fok.length>1?Fok[Fok.length-2]:Fok[Fok.length-1]):null;
+  const ia0=RD.find(r=>r.iaPct!=null),ia1=[...RD].reverse().find(r=>r.iaPct!=null);
+  const iaY=RD.reduce((s,r)=>s+r.ia,0),iaYT=RD.reduce((s,r)=>s+r.iaT,0);
+  const ana=boData&&boData.analisis&&boData.analisis.anual&&boData.analisis.anual[String(y)];
+
+  // 1. El año en números
+  {
+    const K=[];
+    if(RD.length)K.push(`<div class="wk-card"><div class="l">Consultas atendidas</div><div class="v">${miles(sumR('total'))}</div><div class="s">${RD.length===12?'en los 12 meses':'en '+RD.length+' mes'+(RD.length===1?'':'es')+' con datos ('+anMes(RD[0].key)+' a '+anMes(RD[RD.length-1].key)+')'}</div></div>`);
+    if(iaYT)K.push(`<div class="wk-card g"><div class="l">Resueltas solo por la IA</div><div class="v">${Math.round(iaY/iaYT*100)}%</div><div class="s">${ia0&&ia1&&ia0!==ia1?'de '+ia0.iaPct+'% en '+anMes(ia0.key).toLowerCase()+' a '+ia1.iaPct+'% en '+anMes(ia1.key).toLowerCase():'de las conversaciones'}</div></div>`);
+    if(act0!=null&&act1!=null)K.push(`<div class="wk-card p"><div class="l">Clientes activos</div><div class="v">${act1}</div><div class="s">${act1>=act0?'+':''}${act1-act0} desde enero (${act0}) · ${altas} altas y ${bajas} bajas</div></div>`);
+    if(fa)K.push(`<div class="wk-card"><div class="l">Facturas emitidas</div><div class="v">${miles(fa[0])}</div><div class="s">por ${fa[1]} clientes · ${fa[2]} facturaron por WhatsApp</div></div>`);
+    if(da)K.push(`<div class="wk-card g"><div class="l">DDJJ presentadas</div><div class="v">${da[0]}</div><div class="s">de ${da[1]} clientes${djN?' · '+Math.round(djT/djN*100)+'% en término':''}</div></div>`);
+    if(va)K.push(`<div class="wk-card a"><div class="l">VEPs generados</div><div class="v">${miles(va[0])}</div><div class="s">para ${miles(va[1])} contribuyentes</div></div>`);
+    const B=[];
+    {
+      const pk=RD.slice().sort((a,b)=>b.total-a.total)[0];if(pk&&RD.length>1)B.push(`El mes con más consultas fue ${mesNombre(pk.key).toLowerCase()}: ${miles(pk.total)}${pk.top?', sobre todo de '+pk.top[0]:''}.`);
+      if(wa0&&wa1&&wa0!==wa1)B.push(`Los clientes que facturan por WhatsApp pasaron de ${pctS(wa0.waCl,wa0.cl)} en ${mesNombre(wa0.key).toLowerCase()} a ${pctS(wa1.waCl,wa1.cl)} en ${mesNombre(wa1.key).toLowerCase()}.`);
+      if(act0!=null&&act1!=null&&act0)B.push(`La base de clientes activos creció ${Math.round((act1-act0)/act0*100)}% en el año (${act0} a ${act1}).`);
+    }
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — ${y}</div><div class="wk-h">${y} en números</div><div class="wk-sub">Del 1 de enero${enCurso?' al '+wkDmy(hoy):' al 31 de diciembre'}. Consultas: Respond; el resto: BO${A?', datos al '+boFecha(A.generado):''}.</div>
+      <div class="wk-cards c3">${K.join('')}</div>
+      ${B.length?`<div style="margin-top:1.1em">${B.slice(0,3).map(t=>anBul(t)).join('')}</div>`:''}</div>`);
+  }
+
+  // 2. Consultas mes a mes
+  if(RD.length){
+    const mx=Math.max(1,...RD.map(r=>r.total));
+    const cats={};RD.forEach(r=>Object.entries(r.cats).forEach(([c,v])=>{cats[c]=(cats[c]||0)+v;}));
+    const tot=sumR('total')||1,cE=Object.entries(cats).filter(([c])=>!/^otr(os|a)\b/i.test(c.trim())).sort((a,b)=>b[1]-a[1]).slice(0,7),cm=Math.max(1,...cE.map(x=>x[1]));
+    const espTxt=r=>r.esp!=null?fmtM(r.esp):r.frt!=null?fmtM(r.frt)+'*':'—';
+    const cols='3.2em 1fr 4.6em 4.2em 4.2em';
+    const falt=RS.filter(r=>!r.src&&r.key<=mesHoy).map(r=>anMes(r.key));
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Atención</div><div class="wk-h">Consultas mes a mes</div><div class="wk-sub">${miles(tot)} consultas${corte} y los temas que más se repitieron.</div>
+      <div class="wk-g2" style="grid-template-columns:1.25fr 1fr">
+        <div><div class="wk-row h" style="grid-template-columns:${cols}"><div>Mes</div><div></div><div class="n">Consultas</div><div class="n">Solo IA</div><div class="n">Espera</div></div>
+          ${RD.map(r=>`<div class="wk-row" style="grid-template-columns:${cols}"><div>${anMes(r.key)}${r.src!=='mes'?'<span style="color:var(--ink3)">*</span>':''}</div><div class="wk-bar"><i style="width:${Math.round(r.total/mx*100)}%"></i></div><div class="n">${miles(r.total)}</div><div class="n">${r.iaPct!=null?r.iaPct+'%':'—'}</div><div class="n">${espTxt(r)}</div></div>`).join('')}</div>
+        <div><div style="font-weight:600;margin-bottom:.45em">Temas del año</div>
+          ${cE.map(([c,n],i)=>`<div class="wk-mini" style="grid-template-columns:9.5em 1fr 5.5em"><span>${wkEsc(c)}</span><div class="wk-bar"><i style="width:${Math.round(n/cm*100)}%;background:${PAL[i%PAL.length]}"></i></div><span style="text-align:right">${miles(n)} · ${Math.round(n/tot*100)}%</span></div>`).join('')}</div>
+      </div>
+      <div class="wk-note">Espera: mediana para hablar con una persona cuando la IA deriva (requiere el CSV de mensajes); con * es la 1ª respuesta en horario hábil. Mes con *: armado sumando las semanas o quincenas cargadas, no un export mensual.${falt.length?' Sin datos cargados: '+falt.join(', ')+'.':''}</div></div>`);
+  }
+
+  // 3. Clientes y facturación
+  if(F.length){
+    const Fv=F.filter(Boolean),cols='3.2em 4.4em 1fr 4.8em 3.8em 3.8em';
+    const cl=CL.reduce((o,r)=>{o[r[0]]=r;return o;},{});
+    const sinCanal=Fv.filter(r=>!Fok.includes(r)).map(r=>anMes(r.key));
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Clientes y facturación</div><div class="wk-h">Clientes y facturación en el año</div><div class="wk-sub">Clientes propios con suscripción activa al cierre de cada mes y cómo facturaron.${enCurso?' '+anMes(mesHoy)+' está en curso.':''}</div>
+      <div class="wk-row h" style="grid-template-columns:${cols}"><div>Mes</div><div class="n">Activos</div><div>Facturaron · por WhatsApp</div><div class="n">Facturas</div><div class="n">Altas</div><div class="n">Bajas</div></div>
+      ${Fv.map(r=>{const ok=Fok.includes(r),c=cl[r.key]||[0,0,0];return`<div class="wk-row" style="grid-template-columns:${cols}"><div>${anMes(r.key)}</div><div class="n">${r.activos}</div>
+        <div style="display:flex;align-items:center;gap:.6em"><div class="wk-stack" style="flex:1;height:.8em"><i style="width:${(ok?r.waCl/r.activos*100:0).toFixed(1)}%;background:var(--green)"></i><i style="width:${((r.cl-(ok?r.waCl:0))/r.activos*100).toFixed(1)}%;background:var(--accent)"></i></div><span style="font-size:.85em;color:var(--ink2);white-space:nowrap;min-width:6.5em;text-align:right">${r.cl} · ${ok?pctS(r.waCl,r.cl):'—'}</span></div>
+        <div class="n">${miles(r.tot)}</div><div class="n" style="color:var(--green)">${c[1]?'+'+c[1]:'—'}</div><div class="n" style="color:var(--red)">${c[2]?'−'+c[2]:'—'}</div></div>`;}).join('')}
+      <div class="wk-leg" style="margin-top:.6em"><span style="--c:var(--green)">Facturaron por WhatsApp con la IA</span><span style="--c:var(--accent)">Facturaron por otro canal</span><span style="--c:var(--s3)">Activos que no facturaron</span></div>
+      <div class="wk-note">Facturas emitidas desde Lannis y autorizadas por ARCA (incluye integraciones como Mercado Libre o carga masiva, que concentran muchas facturas en pocos clientes). ${sinCanal.length?'El canal de emisión se registra desde mediados de junio: '+sinCanal.join(', ')+' sin dato de WhatsApp. ':''}Altas y bajas según el BO; el número oficial de suscripciones es el del Scoreboard.</div></div>`);
+  }
+
+  // 4. DDJJ, VEPs y recategorización
+  if(A){
+    const FAM_C={IVA:'#18AAF2',IIBB:'#10b981',Ganancias:'#8b5cf6','Bienes Personales':'#f59e0b',SICORE:'#ec4899','F.931':'#14b8a6'};
+    const fams={};(A.ddjjFam||[]).forEach(r=>{const f=FAM_C[r[1]]?r[1]:'Otros';fams[f]=(fams[f]||0)+r[2];});
+    const famL=Object.entries(fams).sort((a,b)=>b[1]-a[1]);
+    const meses=[];for(let m=1;m<=12;m++){const k=y+'-'+String(m).padStart(2,'0');if(k<=mesHoy)meses.push(k);}
+    const djCols=meses.map(k=>{const P={};(A.ddjjFam||[]).filter(r=>r[0]===k).forEach(r=>{const f=FAM_C[r[1]]?r[1]:'Otros';P[f]=(P[f]||0)+r[2];});
+      return{l:anMes(k),parts:Object.entries(P).map(([f,n])=>[n,FAM_C[f]||'#B8C2CC',f])};});
+    const vp=(A.veps||[]).reduce((o,r)=>{o[r[0]]=r;return o;},{});
+    const vCols=meses.map(k=>({l:anMes(k),v:(vp[k]||[0,0])[1],c:'var(--amber)'}));
+    const rc=((boData.servicios||{}).recat||[]).filter(r=>String(r[0]).startsWith(String(y)));
+    const rN=rc.reduce((s,r)=>s+r[1],0),rCam=rc.reduce((s,r)=>s+r[2],0),rSol=rc.reduce((s,r)=>s+r[5],0);
+    const K=[];
+    if(da)K.push(`<div class="wk-card g"><div class="l">DDJJ presentadas</div><div class="v">${da[0]}</div><div class="s">de ${da[1]} clientes propios</div></div>`);
+    if(djN)K.push(`<div class="wk-card ${djT/djN>=0.9?'g':djT/djN>=0.75?'a':'r'}"><div class="l">En término</div><div class="v">${Math.round(djT/djN*100)}%</div><div class="s">${djT} de ${djN} que vencían${djV?' · '+djV+' vencida'+(djV===1?'':'s')+' sin presentar':''}</div></div>`);
+    if(va)K.push(`<div class="wk-card a"><div class="l">VEPs generados</div><div class="v">${miles(va[0])}</div><div class="s">${miles(va[1])} contribuyentes</div></div>`);
+    if(rN)K.push(`<div class="wk-card p"><div class="l">Recategorizaciones</div><div class="v">${miles(rN)}</div><div class="s">casos · ${rCam} pidieron cambio${rSol?' · '+rSol+' solicitudes completadas':''}</div></div>`);
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — DDJJ e impuestos</div><div class="wk-h">DDJJ, VEPs y recategorizaciones</div><div class="wk-sub">Clientes propios de Lannis (sin clientes de estudios). Fuente: BO.</div>
+      <div class="wk-cards c${K.length}">${K.join('')}</div>
+      <div class="wk-g2" style="margin-top:1.2em">
+        <div><div style="font-weight:600;margin-bottom:.3em">DDJJ presentadas por mes</div>${anCols(djCols,{h:7})}
+          <div class="wk-leg">${famL.map(([f,n])=>`<span style="--c:${FAM_C[f]||'#B8C2CC'}">${wkEsc(f)} ${n}</span>`).join('')}</div></div>
+        <div><div style="font-weight:600;margin-bottom:.3em">VEPs generados por mes</div>${anCols(vCols,{h:7,fmt:v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+'k':String(v)})}</div>
+      </div>
+      <div class="wk-note">DDJJ: llegaron a presentada (o más) en el mes. En término = presentada el día del vencimiento o antes, sobre las que vencían hasta ${anMes(mesHoy).toLowerCase()}${DJ.some(r=>r[5])?' (no cuenta las que todavía no vencieron)':''}. Recategorizaciones: casos del ciclo semestral de monotributo.</div></div>`);
+  }
+
+  // 5. Campañas de email del año
+  if(boData&&boData.campanias&&(boData.campanias.grupos||[]).length){
+    const C=boData.campanias,a=y+'-01-01',b=y+'-12-31';
+    const G=C.grupos.map(g=>{const r=campRange(g,a,b);const d0=(C.daily||[]).filter(x=>g.templates.some(t=>t.template===x[0])&&x[2]>0&&x[1]>=a).map(x=>x[1]).sort()[0]||null;const L=campLinks(g.templates.map(t=>t.template));return{g,r,d0,baja:L&&L.BAJA?L.BAJA.p:0};}).filter(x=>x.r.se>0);
+    if(G.length){
+      const T=G.reduce((o,x)=>{['se','dl','op','cl'].forEach(k=>o[k]+=x.r[k]);if(x.g.conversion!==false)o.cv+=x.r.cv;return o;},{se:0,dl:0,op:0,cl:0,cv:0});
+      const desde=G.map(x=>x.d0).filter(Boolean).sort()[0];
+      G.sort((p,q)=>q.r.cv-p.r.cv||q.r.se-p.r.se);
+      slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Campañas</div><div class="wk-h">Campañas de email del año</div><div class="wk-sub">${miles(T.se)} mails desde el ${desde?wkDmy(desde):'primer envío'}: ${pctS(T.op,T.dl)} de apertura y ${T.cv} persona${T.cv===1?'':'s'} que crearon cuenta o se suscribieron.</div>
+        <table class="wk-tbl"><thead><tr><th>Campaña</th><th class="n">Desde</th><th class="n">Enviados</th><th class="n">Apertura</th><th class="n">Clics</th><th class="n">Bajas</th><th class="n">Cuentas nuevas</th><th class="n">Se suscribieron</th></tr></thead><tbody>
+        ${G.map(({g,r,d0,baja})=>`<tr><td><b style="font-weight:600">${wkEsc(g.nombre)}</b> <span style="color:var(--ink3);font-size:.85em">${g.tipo==='continua'?'automática':'manual'}</span></td><td class="n">${d0?wkDmy(d0):'—'}</td><td class="n">${miles(r.se)}</td><td class="n">${pctS(r.op,r.dl)}</td><td class="n">${miles(r.cl)}</td><td class="n" style="color:${baja?'var(--red)':'var(--ink4)'}">${baja||'—'}</td>${g.conversion===false?'<td class="n" colspan="2" style="color:var(--ink3)">no aplica</td>':`<td class="n">${r.rg}</td><td class="n">${r.sb}</td>`}</tr>`).join('')}
+        </tbody></table>
+        <div class="wk-note">Cuentas nuevas y suscripciones dentro de los ${C.ventanaDias||14} días del envío; cada persona cuenta para una sola campaña (la del último mail que abrió antes de convertir). Bajas: personas que entraron al enlace para no recibir más mails (registrado desde el ${C.linksDesde?wkDmy(C.linksDesde):'13/11'}).</div></div>`);
+    }
+  }
+
+  // 6. Contenidos del año
+  const CI=(boData&&boData.contenidos&&boData.contenidos.items||[]).filter(r=>r[0].startsWith(String(y))&&r[2]!=='hito');
+  if(CI.length){
+    const pub=CI.filter(r=>calSt(r)==='publicado'),byN={},byM={};
+    pub.forEach(r=>{(r[2]==='difusion'?['difusion']:r[4]).forEach(n=>{byN[n]=(byN[n]||0)+1;});const k=r[0].substring(0,7);byM[k]=(byM[k]||0)+1;});
+    const nE=Object.entries(byN).sort((a,b)=>b[1]-a[1]),nm=Math.max(1,...nE.map(x=>x[1]));
+    const camp={};pub.filter(r=>r[6]).forEach(r=>{camp[r[6]]=(camp[r[6]]||0)+1;});const cE=Object.entries(camp).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    const first=CI.map(r=>r[0]).sort()[0];
+    const ms=Object.keys(byM).sort();
+    const prox=(boData.contenidos.items||[]).filter(r=>r[0]>hoy&&r[2]!=='hito'&&calSt(r)!=='publicado').sort((a,b)=>a[0].localeCompare(b[0]));
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Contenidos</div><div class="wk-h">Contenidos publicados en el año</div><div class="wk-sub">${pub.length} pieza${pub.length===1?'':'s'} publicada${pub.length===1?'':'s'} desde el ${wkDmy(first)}, cuando arrancó el calendario de contenidos.</div>
+      <div class="wk-g2">
+        <div><div style="font-weight:600;margin-bottom:.4em">Por red</div>${nE.map(([n,v])=>{const x=CAL_NET[n]||CAL_NET.otra;return`<div class="wk-mini" style="grid-template-columns:6em 1fr 3em"><span>${n==='difusion'?'Difusiones':wkEsc(n.charAt(0).toUpperCase()+n.slice(1))}</span><div class="wk-bar"><i style="width:${Math.round(v/nm*100)}%;background:${x[1]}"></i></div><span style="text-align:right">${v}</span></div>`;}).join('')}
+          ${ms.length?`<div style="font-weight:600;margin:1em 0 .4em">Por mes</div>${ms.map(k=>`<div class="wk-mini" style="grid-template-columns:6em 1fr 3em"><span>${mesNombre(k)}</span><div class="wk-bar"><i style="width:${Math.round(byM[k]/Math.max(...Object.values(byM))*100)}%"></i></div><span style="text-align:right">${byM[k]}</span></div>`).join('')}`:''}</div>
+        <div>${cE.length?`<div style="font-weight:600;margin-bottom:.4em">Campañas con más piezas</div>${cE.map(([c,n])=>`<div class="wk-mini" style="grid-template-columns:1fr 3em"><span>${wkEsc(c)}</span><span style="text-align:right">${n}</span></div>`).join('')}`:''}
+          ${prox.length?`<div style="font-weight:600;margin:${cE.length?'1em':'0'} 0 .3em">Lo próximo planificado</div>${calRows(prox,5,true)}`:''}</div>
+      </div>
+      <div class="wk-note">Una pieza que sale en varias redes cuenta una vez en el total y una vez en cada red. Lo programado cuya fecha ya pasó cuenta como publicado.</div></div>`);
+  }
+
+  // 7. Lo que dejó el año (análisis escrito el último lunes de diciembre)
+  if(ana&&ana.puntos&&ana.puntos.length)slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — ${y}</div><div class="wk-h">Lo que nos dejó ${y}</div><div class="wk-sub">Análisis del año, escrito con los datos del BO al ${wkDmy(ana.generado||'')}.</div>
+    <div class="ppt-big">${ana.puntos.map(p=>anBul(p,'var(--purple)')).join('')}</div></div>`);
+  const notes=wkGetNotes({week:'anual-'+y});
+  if(notes.filter(n=>n.t||n.d).length)slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — ${y}</div><div class="wk-h">Hitos de ${y} y lo que viene</div><div class="wk-sub">&nbsp;</div>
+    <div class="ppt-big">${notes.filter(n=>n.t||n.d).map(n=>`<div class="wk-bul"><div class="bar" style="background:var(--accent)"></div><div><b>${wkEsc(n.t)}</b><span class="t">${wkEsc(n.d)}</span></div></div>`).join('')}</div></div>`);
+  return slides;
+}
+function renderAnual(){
+  const el=document.getElementById('anContent');if(!el)return;
+  if(!boData&&!allWeeks.length){el.innerHTML=boMissing();return;}
+  const y=anYear(),slides=buildAnualSlides(),ppt=pptOn(),nk={week:'anual-'+y},notes=wkGetNotes(nk);
+  deckSlides.A=slides;
+  const cover=`<div class="ppt-wrap"><div class="ppt-cover" id="ppt-A-c" data-name="01-operaciones-${y}"><img src="assets/lannis-logo.png" alt="Lannis"><div class="tt">Operaciones</div><div class="st">Resumen del año ${y}</div><div class="pnl"></div></div>
+    <div class="ppt-act"><button class="wk-btn" onclick="pptCopy('ppt-A-c',this)">Copiar imagen</button><button class="wk-btn" onclick="pptDown('ppt-A-c')">Descargar PNG</button></div></div>`;
+  el.innerHTML=`<div class="wk-controls"><button class="wk-btn${ppt?' pri':''}" onclick="pptToggle('A')" title="Mismo diseño que el deck semanal de Lannis, listo para copiar y pegar">${ppt?'✓ ':''}Formato PPT Lannis</button>${ppt?`<button class="wk-btn" onclick="pptAll('A')">Descargar todas (PNG)</button>`:''}<span class="card-sub">Año ${y}: consultas de los períodos cargados y datos del BO desde el 1 de enero. El análisis del año se escribe el último lunes de diciembre.</span></div>
+    ${ppt?cover+slides.map((h,i)=>pptFrame(h,'A',i)).join(''):slides.join('')}
+    <div class="card wk-editor"><div class="card-header"><div><div class="card-title">Hitos del año y lo que viene (editable)</div><div class="card-sub">Lanzamientos, cambios de equipo o de proceso y los objetivos del año que viene. Se guarda en este navegador y aparece como última slide.</div></div></div>
+      <div>${notes.map((n,i)=>`<div class="wk-ed-row"><input value="${wkEsc(n.t)}" placeholder="Título (ej: Lanzamos la IA en WhatsApp)" onchange="anEdit(${i},'t',this.value)"><input value="${wkEsc(n.d)}" placeholder="Descripción" onchange="anEdit(${i},'d',this.value)"><button class="wk-btn" onclick="anDel(${i})">✕</button></div>`).join('')}</div>
+      <div style="display:flex;gap:8px;margin-top:6px"><button class="wk-btn" onclick="anAdd()">+ Agregar punto</button></div></div>`;
+  requestAnimationFrame(()=>pptFit(el));
+}
+const anNk=()=>({week:'anual-'+anYear()});
+function anEdit(i,f,v){const n=wkGetNotes(anNk());if(!n[i])return;n[i][f]=v;wkSetNotes(anNk(),n);renderAnual();}
+function anAdd(){const n=wkGetNotes(anNk());n.push({t:'',d:''});wkSetNotes(anNk(),n);renderAnual();}
+function anDel(i){const n=wkGetNotes(anNk());n.splice(i,1);wkSetNotes(anNk(),n);renderAnual();}
 // ── Formato PPT Lannis ──
 function pptOn(){try{return localStorage.getItem('wk_ppt')!=='0';}catch(e){return true;}}
 function pptToggle(k){try{localStorage.setItem('wk_ppt',pptOn()?'0':'1');}catch(e){}renderDecks();}
@@ -3115,7 +3310,7 @@ function renderGlosario(){
 }
 
 // ── Tab navigation ──
-const BO_TABS=['weekly','mensual','campanias','facturacion','ddjj','comparativa'];
+const BO_TABS=['weekly','mensual','anual','campanias','facturacion','ddjj','comparativa'];
 function showTab(t,el){
   curTab=t;
   if(BO_TABS.includes(t)&&Date.now()-boFetchedAt>5*60000)fetchBO();
@@ -3123,7 +3318,7 @@ function showTab(t,el){
   document.getElementById('tab-'+t).classList.add('on');
   document.querySelectorAll('.nav-item,.tab-btn').forEach(e=>e.classList.remove('on'));
   document.querySelectorAll('[onclick*="showTab(\''+t+'\'"]').forEach(e=>e.classList.add('on'));
-  if(t==='weekly'||t==='mensual')requestAnimationFrame(()=>pptFit(document.getElementById('tab-'+t)));
+  if(t==='weekly'||t==='mensual'||t==='anual')requestAnimationFrame(()=>pptFit(document.getElementById('tab-'+t)));
 }
 
 // ── File handlers ──
