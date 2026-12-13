@@ -2228,6 +2228,11 @@ const MES3=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','D
 const anMes=k=>MES3[+k.substring(5)-1];
 function anYear(){return boData&&boData.anual&&boData.anual.anio||new Date(Date.now()-3*3600e3).getUTCFullYear();}
 function anRespond(y){
+  const LF=anLF(y);
+  if(LF)return Array.from({length:12},(_,i)=>{const key=y+'-'+String(i+1).padStart(2,'0'),m=LF.meses.find(x=>x.key===key);
+    if(!m)return{key,src:null};
+    const top=Object.entries(m.cats||{}).filter(([c])=>!/^otr(os|a)\b/i.test(c.trim())&&c!=='Sin categoría').sort((a,b)=>b[1]-a[1])[0]||null;
+    return{key,src:'lf',total:m.reales,personas:m.personas,cats:m.cats||{},ia:m.ia||0,iaT:m.iaT||0,iaPct:m.iaT?Math.round(m.ia/m.iaT*100):null,esp:m.esp,frt:m.frt,top,hasta:m.hasta,nos:m.nos,recat:m.recat};});
   const out=[];
   for(let m=1;m<=12;m++){
     const key=y+'-'+String(m).padStart(2,'0');
@@ -2246,6 +2251,100 @@ function anRespond(y){
     out.push(o);
   }
   return out;
+}
+// ── Consultas del año desde el export de Littlefinger (solo para la presentación Anual) ──
+// Se carga en la pestaña Anual: conversaciones + mensajes del 1/1 a hoy. Se procesa mes a mes con la misma lógica que
+// la carga semanal y se guardan SOLO totales por mes en la tabla anual_consultas. No toca weekly_reports ni message_reports.
+const LF_DESDE='2026-09'; // desde este mes todas las consultas se atienden en Littlefinger
+const ANUAL_SQL=`create table if not exists anual_consultas (
+  anio int primary key,
+  meses jsonb not null,
+  resumen jsonb,
+  desde date,
+  hasta date,
+  cargado_por text,
+  updated_at timestamptz default now()
+);
+alter table anual_consultas enable row level security;
+create policy "anual_consultas dashboard" on anual_consultas for all to anon, authenticated using (true) with check (true);`;
+let anualCons={},anualConsErr=null,anualPend=null;
+async function fetchAnualCons(){
+  const{data,error}=await db.from('anual_consultas').select('*');
+  if(error){anualConsErr=error.message||'error';}else{anualConsErr=null;(data||[]).forEach(r=>{anualCons[r.anio]=r;});}
+  renderAnual();
+}
+function anualCopySql(){try{navigator.clipboard.writeText(ANUAL_SQL);toast('✓ SQL copiado');}catch(e){toast('No se pudo copiar: seleccionalo a mano',true);}}
+// Procesa el export anual: devuelve {anio, meses:[...], resumen, desde, hasta}
+function anualProcesar(conv,msgs){
+  const H=conv[0].map(h=>String(h||'').replace(/^﻿/,'').trim());
+  const ci=n=>H.findIndex(h=>h.toLowerCase()===n.toLowerCase());
+  const iS=ci('DateTime Conversation Started'),iC=ci('Contact ID'),iCat=ci('Conversation Category'),iIn=ci('Number of Incoming Messages'),iSrc=ci('Opened By Source'),iCB=ci('Closed By');
+  if(iS<0||iC<0)throw new Error('El primer archivo no parece un export de conversaciones.');
+  const MH=msgs?msgs[0].map(h=>String(h||'').replace(/^﻿/,'').trim().toLowerCase()):[];const iTS=MH.indexOf('date & time');
+  const byM={},msgByM={};
+  conv.slice(1).forEach(r=>{if(!r||!r[iS])return;const k=String(r[iS]).substring(0,7);if(!/^\d{4}-\d{2}$/.test(k))return;(byM[k]=byM[k]||[conv[0]]).push(r);});
+  if(msgs&&iTS>=0)msgs.slice(1).forEach(r=>{if(!r||!r[iTS])return;const k=String(r[iTS]).substring(0,7);if(/^\d{4}-\d{2}$/.test(k))(msgByM[k]=msgByM[k]||[msgs[0]]).push(r);});
+  const ks=Object.keys(byM).sort();if(!ks.length)throw new Error('No encontré fechas en el export.');
+  const anio=+ks[ks.length-1].substring(0,4);
+  const real=r=>{const cat=String(r[iCat]||'');return(parseInt(r[iIn])||0)>0&&!/test|notificaciones al mail|outbound_delivery/i.test(cat)&&String(r[iSrc]||'').trim()!=='user';};
+  const persAnio=new Set();let desde=null,hasta=null;
+  const meses=ks.filter(k=>k.startsWith(String(anio))).map(k=>{
+    const rows=byM[k],data=rows.slice(1);
+    const ags=new Set();data.forEach(r=>{const a=agentName(r[iCB]);if(a)ags.add(a);});
+    const w=computeWeek(rows,new Set(),ags,msgByM[k]||null)||{};
+    const R=w.ops&&w.ops.real;
+    const rl=data.filter(real),pers=new Set(rl.map(r=>String(r[iC]||'').trim()));pers.forEach(p=>persAnio.add(p));
+    const cats={};rl.forEach(r=>{const c=normCat(r[iCat]);cats[c]=(cats[c]||0)+1;});
+    const ds=data.map(r=>String(r[iS]).substring(0,10)).sort();if(!desde||ds[0]<desde)desde=ds[0];if(!hasta||ds[ds.length-1]>hasta)hasta=ds[ds.length-1];
+    return{key:k,total:w.total||data.length,reales:rl.length,personas:pers.size,
+      nos:data.filter(r=>String(r[iSrc]||'').trim()==='user').length,
+      recat:data.filter(r=>/recategoriz/i.test(String(r[iCat]||''))&&String(r[iSrc]||'').trim()==='user').length,
+      test:data.filter(r=>/test/i.test(String(r[iCat]||''))).length,
+      sinCliente:data.filter(r=>!(parseInt(r[iIn])||0)).length,
+      ia:R?R.tipos.soloIA||0:null,iaT:R?R.total||0:null,tipos:R?R.tipos:null,
+      esp:R&&R.handoff&&R.handoff.n?R.handoff.med:null,espN:R&&R.handoff?R.handoff.n||0:0,
+      frt:w.frtMed!=null?w.frtMed:null,cats,msgs:!!msgByM[k],hasta:ds[ds.length-1]};
+  });
+  return{anio,meses,resumen:{personas:persAnio.size,reales:meses.reduce((s,m)=>s+m.reales,0),lfDesde:LF_DESDE},desde,hasta};
+}
+async function anualCargar(files){
+  files=[...files];if(!files.length)return;
+  const st=document.getElementById('anualSt');if(st)st.innerHTML='<span class="sp"></span> Leyendo los archivos (puede tardar un minuto)…';
+  await new Promise(r=>setTimeout(r,50));
+  let conv=null,msgs=null;
+  for(const f of files){let r;try{r=await readRowsFile(f);}catch(e){toast('Error leyendo '+f.name+': '+e.message,true);if(st)st.textContent='';return;}
+    if(!r||r.length<2)continue;if(isMsgCsv(r))msgs=r;else conv=r;}
+  if(!conv){toast('No encontré el CSV de conversaciones entre los archivos.',true);if(st)st.textContent='';return;}
+  if(st)st.innerHTML='<span class="sp"></span> Procesando mes a mes…';await new Promise(r=>setTimeout(r,50));
+  try{anualPend=anualProcesar(conv,msgs);}catch(e){toast(e.message,true);if(st)st.textContent='';return;}
+  if(!msgs)toast('Sin el CSV de mensajes no se calcula el % que resolvió la IA ni la espera. Podés cargar los dos juntos.',true);
+  renderAnual();
+}
+async function anualGuardar(){
+  const p=anualPend;if(!p)return;
+  const row={anio:p.anio,meses:p.meses,resumen:p.resumen,desde:p.desde,hasta:p.hasta,cargado_por:(document.getElementById('anualBy')||{}).value||null,updated_at:new Date().toISOString()};
+  const{error}=await db.from('anual_consultas').upsert(row,{onConflict:'anio'});
+  if(error){anualConsErr=error.message;toast('No se pudo guardar: '+error.message+'. Se muestra igual en esta sesión.',true);anualCons[p.anio]=row;anualPend=null;renderAnual();return;}
+  anualCons[p.anio]=row;anualPend=null;anualConsErr=null;toast('✓ Consultas del año guardadas');renderAnual();
+}
+function anualDescartar(){anualPend=null;renderAnual();}
+// Datos de Littlefinger del año (lo pendiente de guardar tiene prioridad, para poder ver las slides antes de guardar)
+function anLF(y){const p=anualPend&&anualPend.anio===y?anualPend:anualCons[y];return p&&p.meses&&p.meses.length?p:null;}
+function anualCardHtml(y){
+  const L=anLF(y),pend=anualPend&&anualPend.anio===y,falta=anualConsErr&&/anual_consultas|relation|schema cache|does not exist/i.test(anualConsErr);
+  const tbl=L?`<div style="overflow-x:auto;margin-top:10px"><table class="tbl"><thead><tr><th>Mes</th><th class="r">Consultas reales</th><th class="r">Personas</th><th class="r">Solo IA</th><th class="r">Abiertas por el equipo</th><th class="r">Pruebas</th><th class="r">Sin mensaje del cliente</th><th class="r">Como las cuenta el semanal</th></tr></thead><tbody>
+    ${L.meses.map(m=>`<tr${m.key===LF_DESDE?' style="border-top:2px solid var(--accent)"':''}><td>${mesNombre(m.key)}${m.key===LF_DESDE?' <span style="font-size:10px;color:var(--accent)">100% Littlefinger</span>':''}</td><td class="r" style="font-weight:600">${miles(m.reales)}</td><td class="r">${miles(m.personas)}</td><td class="r">${m.iaT?Math.round(m.ia/m.iaT*100)+'%':'—'}</td><td class="r">${m.nos||'—'}${m.recat?` <span style="color:var(--ink3);font-size:11px">(${m.recat} recat.)</span>`:''}</td><td class="r">${m.test||'—'}</td><td class="r">${m.sinCliente||'—'}</td><td class="r" style="color:var(--ink3)">${miles(m.total)}</td></tr>`).join('')}
+    </tbody></table></div>`:'';
+  return`<div class="card wk-editor"><div class="card-header"><div><div class="card-title">Consultas del año (export de Littlefinger)</div>
+      <div class="card-sub">Solo para esta presentación: no toca lo cargado en Weekly y Mensual. Exportá de Littlefinger conversaciones y mensajes del 1/1 a hoy y cargá los dos archivos juntos. Se guardan solo totales por mes. Consultas reales = el cliente escribió al menos un mensaje, sin pruebas, sin notificaciones al mail y sin las conversaciones que abrimos nosotros (como la recategorización).</div></div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label class="wk-btn pri" style="cursor:pointer">${L&&!pend?'Volver a cargar':'Cargar export anual'}<input type="file" accept=".csv,.xlsx" multiple style="display:none" onchange="anualCargar(this.files);this.value=''"></label>
+      <span id="anualSt" class="card-sub">${L?(pend?'<b style="color:var(--amber)">Sin guardar</b> · ':'✓ Guardado · ')+`del ${wkDmy(L.desde)} al ${wkDmy(L.hasta)}${L.cargado_por?' · cargó '+wkEsc(L.cargado_por):''}`:'Todavía no hay export cargado: la slide de consultas usa los períodos de Weekly y Mensual.'}</span>
+      ${pend?`<input id="anualBy" placeholder="Quién carga" style="padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px"><button class="wk-btn pri" onclick="anualGuardar()">Guardar</button><button class="wk-btn" onclick="anualDescartar()">Descartar</button>`:''}
+    </div>
+    ${falta?`<div style="margin-top:10px;font-size:12px;color:var(--ink2)">Para guardarlo falta crear la tabla en Supabase (una sola vez): copiá este SQL y corrélo en el SQL Editor. Mientras tanto, lo que cargues se ve en esta sesión.
+      <pre style="background:var(--s2);border-radius:var(--rs);padding:12px;font-size:11px;overflow-x:auto;margin:10px 0;white-space:pre">${wkEsc(ANUAL_SQL)}</pre><button class="wk-btn" onclick="anualCopySql()">Copiar SQL</button></div>`:''}
+    ${tbl}</div>`;
 }
 // Barras verticales simples (divs: se copian bien como imagen)
 function anCols(D,opt={}){const mx=Math.max(1,...D.map(d=>(d.parts?d.parts.reduce((s,p)=>s+p[0],0):d.v)||0));const h=opt.h||9;
@@ -2274,7 +2373,8 @@ function buildAnualSlides(){
   // 1. El año en números
   {
     const K=[];
-    if(RD.length)K.push(`<div class="wk-card"><div class="l">Consultas atendidas</div><div class="v">${miles(sumR('total'))}</div><div class="s">${RD.length===12?'en los 12 meses':'en '+RD.length+' mes'+(RD.length===1?'':'es')+' con datos ('+anMes(RD[0].key)+' a '+anMes(RD[RD.length-1].key)+')'}</div></div>`);
+    const LFy=anLF(y);
+    if(RD.length)K.push(`<div class="wk-card"><div class="l">Consultas atendidas</div><div class="v">${miles(sumR('total'))}</div><div class="s">${LFy&&LFy.resumen?miles(LFy.resumen.personas)+' personas distintas nos escribieron':RD.length===12?'en los 12 meses':'en '+RD.length+' mes'+(RD.length===1?'':'es')+' con datos ('+anMes(RD[0].key)+' a '+anMes(RD[RD.length-1].key)+')'}</div></div>`);
     if(iaYT)K.push(`<div class="wk-card g"><div class="l">Resueltas solo por la IA</div><div class="v">${Math.round(iaY/iaYT*100)}%</div><div class="s">${ia0&&ia1&&ia0!==ia1?'de '+ia0.iaPct+'% en '+anMes(ia0.key).toLowerCase()+' a '+ia1.iaPct+'% en '+anMes(ia1.key).toLowerCase():'de las conversaciones'}</div></div>`);
     if(act0!=null&&act1!=null)K.push(`<div class="wk-card p"><div class="l">Clientes activos</div><div class="v">${act1}</div><div class="s">${act1>=act0?'+':''}${act1-act0} desde enero (${act0}) · ${altas} altas y ${bajas} bajas</div></div>`);
     if(fa)K.push(`<div class="wk-card"><div class="l">Facturas emitidas</div><div class="v">${miles(fa[0])}</div><div class="s">por ${fa[1]} clientes · ${fa[2]} facturaron por WhatsApp</div></div>`);
@@ -2286,7 +2386,7 @@ function buildAnualSlides(){
       if(wa0&&wa1&&wa0!==wa1)B.push(`Los clientes que facturan por WhatsApp pasaron de ${pctS(wa0.waCl,wa0.cl)} en ${mesNombre(wa0.key).toLowerCase()} a ${pctS(wa1.waCl,wa1.cl)} en ${mesNombre(wa1.key).toLowerCase()}.`);
       if(act0!=null&&act1!=null&&act0)B.push(`La base de clientes activos creció ${Math.round((act1-act0)/act0*100)}% en el año (${act0} a ${act1}).`);
     }
-    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — ${y}</div><div class="wk-h">${y} en números</div><div class="wk-sub">Del 1 de enero${enCurso?' al '+wkDmy(hoy):' al 31 de diciembre'}. Consultas: Respond; el resto: BO${A?', datos al '+boFecha(A.generado):''}.</div>
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — ${y}</div><div class="wk-h">${y} en números</div><div class="wk-sub">Del 1 de enero${enCurso?' al '+wkDmy(hoy):' al 31 de diciembre'}. Consultas: ${anLF(y)?'Littlefinger':'Respond'}; el resto: BO${A?', datos al '+boFecha(A.generado):''}.</div>
       <div class="wk-cards c3">${K.join('')}</div>
       ${B.length?`<div style="margin-top:1.1em">${B.slice(0,3).map(t=>anBul(t)).join('')}</div>`:''}</div>`);
   }
@@ -2297,16 +2397,18 @@ function buildAnualSlides(){
     const cats={};RD.forEach(r=>Object.entries(r.cats).forEach(([c,v])=>{cats[c]=(cats[c]||0)+v;}));
     const tot=sumR('total')||1,cE=Object.entries(cats).filter(([c])=>!/^otr(os|a)\b/i.test(c.trim())).sort((a,b)=>b[1]-a[1]).slice(0,7),cm=Math.max(1,...cE.map(x=>x[1]));
     const espTxt=r=>r.esp!=null?fmtM(r.esp):r.frt!=null?fmtM(r.frt)+'*':'—';
-    const cols='3.2em 1fr 4.6em 4.2em 4.2em';
+    const LF=RD[0].src==='lf',cols=LF?'2.6em 1fr 5.8em 5.6em 4.8em 4.2em':'3.2em 1fr 4.6em 4.2em 4.2em';
     const falt=RS.filter(r=>!r.src&&r.key<=mesHoy).map(r=>anMes(r.key));
+    const ult=RD[RD.length-1],parcial=LF&&ult.hasta&&ult.hasta<finDeMes(ult.key+'-01')?' (al '+wkDmy(ult.hasta)+')':'';
+    const nosT=RD.reduce((s,r)=>s+(r.nos||0),0),recT=RD.filter(r=>r.recat>=20).map(r=>`${r.recat} en ${mesNombre(r.key).toLowerCase()}`);
     slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Atención</div><div class="wk-h">Consultas mes a mes</div><div class="wk-sub">${miles(tot)} consultas${corte} y los temas que más se repitieron.</div>
       <div class="wk-g2" style="grid-template-columns:1.25fr 1fr">
-        <div><div class="wk-row h" style="grid-template-columns:${cols}"><div>Mes</div><div></div><div class="n">Consultas</div><div class="n">Solo IA</div><div class="n">Espera</div></div>
-          ${RD.map(r=>`<div class="wk-row" style="grid-template-columns:${cols}"><div>${anMes(r.key)}${r.src!=='mes'?'<span style="color:var(--ink3)">*</span>':''}</div><div class="wk-bar"><i style="width:${Math.round(r.total/mx*100)}%"></i></div><div class="n">${miles(r.total)}</div><div class="n">${r.iaPct!=null?r.iaPct+'%':'—'}</div><div class="n">${espTxt(r)}</div></div>`).join('')}</div>
+        <div><div class="wk-row h" style="grid-template-columns:${cols}"><div>Mes</div><div></div><div class="n">Consultas</div>${LF?'<div class="n">Personas</div>':''}<div class="n" style="white-space:nowrap">Solo IA</div><div class="n">Espera</div></div>
+          ${RD.map(r=>`${LF&&r.key===LF_DESDE?`<div style="font-size:.72em;color:var(--accent);font-weight:600;padding:.15em 0;border-top:2px solid var(--accent)">Desde ${mesNombre(LF_DESDE).toLowerCase()}, 100% en Littlefinger</div>`:''}<div class="wk-row" style="grid-template-columns:${cols}"><div>${anMes(r.key)}${!LF&&r.src!=='mes'?'<span style="color:var(--ink3)">*</span>':''}</div><div class="wk-bar"><i style="width:${Math.round(r.total/mx*100)}%"></i></div><div class="n">${miles(r.total)}</div>${LF?`<div class="n">${miles(r.personas)}</div>`:''}<div class="n">${r.iaPct!=null?r.iaPct+'%':'—'}</div><div class="n">${espTxt(r)}</div></div>`).join('')}</div>
         <div><div style="font-weight:600;margin-bottom:.45em">Temas del año</div>
           ${cE.map(([c,n],i)=>`<div class="wk-mini" style="grid-template-columns:9.5em 1fr 5.5em"><span>${wkEsc(c)}</span><div class="wk-bar"><i style="width:${Math.round(n/cm*100)}%;background:${PAL[i%PAL.length]}"></i></div><span style="text-align:right">${miles(n)} · ${Math.round(n/tot*100)}%</span></div>`).join('')}</div>
       </div>
-      <div class="wk-note">Espera: mediana para hablar con una persona cuando la IA deriva (requiere el CSV de mensajes); con * es la 1ª respuesta en horario hábil. Mes con *: armado sumando las semanas o quincenas cargadas, no un export mensual.${falt.length?' Sin datos cargados: '+falt.join(', ')+'.':''}</div></div>`);
+      <div class="wk-note">${LF?`Fuente: export de Littlefinger${parcial}. Consultas = conversaciones donde el cliente escribió, sin pruebas, sin notificaciones al mail y sin las ${miles(nosT)} que abrimos nosotros${recT.length?' (recategorización: '+recT.join(' y ')+')':''}. Los temas cambian de nombre a mitad de año (por ejemplo, Facturación pasa a Facturas AI). `:''}Espera: mediana para hablar con una persona cuando la IA deriva; con * es la 1ª respuesta en horario hábil.${LF?'':' Mes con *: armado sumando las semanas o quincenas cargadas, no un export mensual.'}${falt.length?' Sin datos: '+falt.join(', ')+'.':''}</div></div>`);
   }
 
   // 3. Clientes y facturación
@@ -2403,6 +2505,7 @@ function renderAnual(){
     <div class="ppt-act"><button class="wk-btn" onclick="pptCopy('ppt-A-c',this)">Copiar imagen</button><button class="wk-btn" onclick="pptDown('ppt-A-c')">Descargar PNG</button></div></div>`;
   el.innerHTML=`<div class="wk-controls"><button class="wk-btn${ppt?' pri':''}" onclick="pptToggle('A')" title="Mismo diseño que el deck semanal de Lannis, listo para copiar y pegar">${ppt?'✓ ':''}Formato PPT Lannis</button>${ppt?`<button class="wk-btn" onclick="pptAll('A')">Descargar todas (PNG)</button>`:''}<span class="card-sub">Año ${y}: consultas de los períodos cargados y datos del BO desde el 1 de enero. El análisis del año se escribe el último lunes de diciembre.</span></div>
     ${ppt?cover+slides.map((h,i)=>pptFrame(h,'A',i)).join(''):slides.join('')}
+    ${anualCardHtml(y)}
     <div class="card wk-editor"><div class="card-header"><div><div class="card-title">Hitos del año y lo que viene (editable)</div><div class="card-sub">Lanzamientos, cambios de equipo o de proceso y los objetivos del año que viene. Se guarda en este navegador y aparece como última slide.</div></div></div>
       <div>${notes.map((n,i)=>`<div class="wk-ed-row"><input value="${wkEsc(n.t)}" placeholder="Título (ej: Lanzamos la IA en WhatsApp)" onchange="anEdit(${i},'t',this.value)"><input value="${wkEsc(n.d)}" placeholder="Descripción" onchange="anEdit(${i},'d',this.value)"><button class="wk-btn" onclick="anDel(${i})">✕</button></div>`).join('')}</div>
       <div style="display:flex;gap:8px;margin-top:6px"><button class="wk-btn" onclick="anAdd()">+ Agregar punto</button></div></div>`;
@@ -4048,6 +4151,7 @@ fetchCalls();
 fetchChurn();
 fetchBO();
 fetchDdjjManual();
+fetchAnualCons();
 renderGlosario();
 </script>
 </body>

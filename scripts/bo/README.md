@@ -115,3 +115,12 @@ Weekly y Mensual: el año en números, consultas mes a mes (de los períodos car
 si está, si no la suma de quincenas o semanas de ese mes), clientes y facturación, DDJJ / VEPs / recategorizaciones,
 campañas de email, contenidos publicados y el análisis del año. Los hitos y lo que viene se cargan a mano abajo de las
 slides (se guardan en el navegador). Los números de suscripciones y MRR oficiales son los del Scoreboard.
+
+### Consultas del año (export de Littlefinger)
+
+La slide "Consultas mes a mes" del Anual puede usar el export anual de Littlefinger en vez de los períodos de Weekly y
+Mensual: en la pestaña Anual, "Cargar export anual" con conversaciones y mensajes del 1/1 a hoy. Se procesa mes a mes en
+el navegador y se guardan solo totales por mes en la tabla `anual_consultas` de Supabase (una fila por año; el SQL para
+crearla aparece en la pestaña si falta). No toca `weekly_reports` ni `message_reports`. Consultas reales = el cliente
+escribió al menos un mensaje, sin "Otros - test", sin notificaciones al mail y sin las conversaciones que abrió el equipo.
+Desde septiembre de 2026 todo se atiende en Littlefinger (`LF_DESDE` en index.html).
