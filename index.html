@@ -2427,29 +2427,23 @@ function buildAnualSlides(){
       <div class="wk-note">${LF?`Fuente: export de Littlefinger${parcial}. Consultas = conversaciones donde el cliente escribió, sin pruebas, sin notificaciones al mail y sin las ${miles(nosT)} que abrimos nosotros${recT.length?' (recategorización: '+recT.join(' y ')+')':''}. Los temas cambian de nombre a mitad de año (por ejemplo, Facturación pasa a Facturas AI). `:''}Espera: mediana para hablar con una persona cuando la IA deriva; con * es la 1ª respuesta en horario hábil.${LF?'':' Mes con *: armado sumando las semanas o quincenas cargadas, no un export mensual.'}${falt.length?' Sin datos: '+falt.join(', ')+'.':''}</div></div>`);
   }
 
-  // 2b. Asesorías y DDJJ por mail (calendario y mail de contador)
-  if(X&&(X.asesorias||X.ddjjMail)){
-    const as=X.asesorias,dm=X.ddjjMail,meses=anMeses(y,mesHoy);
-    const aT=meses.reduce((o,k)=>{const r=(as&&as.meses[k])||[0,0,0];o.r+=r[0];o.c+=r[1];o.h+=r[2];return o;},{r:0,c:0,h:0});
-    const aCols=meses.map(k=>{const r=(as&&as.meses[k])||[0,0,0];return{l:anMes(k),parts:[[r[2],'var(--accent)','Hechas'],[r[1],'#D5DDE5','Canceladas']]};});
-    const dCols=meses.map(k=>({l:anMes(k),v:(dm&&dm.meses[k])||0,c:'var(--purple)'}));
-    const imp=dm?Object.entries(dm.impuestos||{}).sort((a,b)=>b[1]-a[1]):[];
-    const K=[],B=[];
-    if(as){K.push(`<div class="wk-card"><div class="l">Asesorías hechas</div><div class="v">${miles(aT.h)}</div><div class="s">con ${miles(as.personas)} personas · ${as.repiten} repitieron</div></div>`);
-      K.push(`<div class="wk-card r"><div class="l">Canceladas</div><div class="v">${Math.round(aT.c/Math.max(1,aT.r)*100)}%</div><div class="s">${aT.c} de ${aT.r} reservas${as.proximas?' · '+as.proximas+' agendadas para lo que queda del mes':''}</div></div>`);
-      const pk=meses.map(k=>[k,((as.meses[k])||[0,0,0])[2]]).sort((a,b)=>b[1]-a[1])[0],ul=meses[meses.length-1];
-      if(pk&&pk[1])B.push(`El mes con más asesorías fue ${mesNombre(pk[0]).toLowerCase()} (${pk[1]}); en ${mesNombre(ul).toLowerCase()} fueron ${((as.meses[ul])||[0,0,0])[2]}${enCurso?' hasta hoy':''}.`);}
-    if(dm){K.push(`<div class="wk-card p"><div class="l">Hilos de DDJJ por mail</div><div class="v">${miles(dm.hilos)}</div><div class="s">${imp.slice(0,3).map(([f,n])=>f.replace('Anticipos y provisión Ganancias','anticipos de Ganancias')+' '+n).join(' · ')}</div></div>`);
-      const pk=meses.map(k=>[k,dm.meses[k]||0]).sort((a,b)=>b[1]-a[1])[0];
-      if(pk&&pk[1])B.push(`Las DDJJ que se mandan por mail tuvieron su pico en ${mesNombre(pk[0]).toLowerCase()} (${pk[1]} hilos).`);}
-    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Atención</div><div class="wk-h">Asesorías y DDJJ por mail</div><div class="wk-sub">Lo que pasa fuera del chat: llamadas de asesoría y DDJJ que se mandan por mail a los clientes.</div>
-      <div class="wk-cards c${K.length}">${K.join('')}</div>
-      <div class="wk-g2" style="margin-top:1.1em">
-        ${as?`<div><div style="font-weight:600;margin-bottom:.3em">Asesorías por mes</div>${anCols(aCols,{h:6.5})}<div class="wk-leg"><span style="--c:var(--accent)">Hechas</span><span style="--c:#D5DDE5">Canceladas</span></div></div>`:''}
-        ${dm?`<div><div style="font-weight:600;margin-bottom:.3em">Hilos de DDJJ por mail, por mes</div>${anCols(dCols,{h:6.5})}</div>`:''}
-      </div>
+  // 2b. Asesorías del año (calendario de contador)
+  if(X&&X.asesorias){
+    const as=X.asesorias,meses=anMeses(y,mesHoy);
+    const aT=meses.reduce((o,k)=>{const r=as.meses[k]||[0,0,0];o.r+=r[0];o.c+=r[1];o.h+=r[2];return o;},{r:0,c:0,h:0});
+    const aCols=meses.map(k=>{const r=as.meses[k]||[0,0,0];return{l:anMes(k),parts:[[r[2],'var(--accent)','Hechas'],[r[1],'#D5DDE5','Canceladas']]};});
+    const h=k=>(as.meses[k]||[0,0,0])[2],B=[];
+    const pk=meses.map(k=>[k,h(k)]).sort((a,b)=>b[1]-a[1])[0],ul=meses[meses.length-1];
+    if(pk&&pk[1])B.push(`El mes con más asesorías fue ${mesNombre(pk[0]).toLowerCase()} (${pk[1]}); en ${mesNombre(ul).toLowerCase()} fueron ${h(ul)}${enCurso?' hasta hoy':''}.`);
+    const s1=meses.filter(k=>k.slice(5)<='06'),s2=meses.filter(k=>k.slice(5)>'06');
+    if(s1.length&&s2.length){const p1=s1.reduce((t,k)=>t+h(k),0)/s1.length,p2=s2.reduce((t,k)=>t+h(k),0)/s2.length;B.push(`En el 1er semestre hubo ${Math.round(p1)} por mes en promedio; en el 2º, ${Math.round(p2)}.`);}
+    slides.push(`<div class="wk-slide"><div class="wk-eyebrow">Operaciones — Atención</div><div class="wk-h">Asesorías del año</div><div class="wk-sub">Llamadas de asesoría impositiva agendadas por los clientes en el calendario de contador.</div>
+      <div class="wk-cards c3"><div class="wk-card"><div class="l">Asesorías hechas</div><div class="v">${miles(aT.h)}</div><div class="s">${as.proximas?as.proximas+' más agendadas para lo que queda del mes':'en el año'}</div></div>
+        <div class="wk-card g"><div class="l">Personas</div><div class="v">${miles(as.personas)}</div><div class="s">${as.repiten} tuvieron más de una</div></div>
+        <div class="wk-card r"><div class="l">Canceladas</div><div class="v">${Math.round(aT.c/Math.max(1,aT.r)*100)}%</div><div class="s">${aT.c} de ${aT.r} reservas</div></div></div>
+      <div style="margin-top:1.1em"><div style="font-weight:600;margin-bottom:.3em">Asesorías por mes</div>${anCols(aCols,{h:7})}<div class="wk-leg"><span style="--c:var(--accent)">Hechas</span><span style="--c:#D5DDE5">Canceladas</span></div></div>
       ${B.length?`<div style="margin-top:.6em">${B.map(t=>anBul(t)).join('')}</div>`:''}
-      <div class="wk-note">Asesorías: reservas del calendario de contador@lannis.app, por fecha de la cita; hechas = reservadas y no canceladas, hasta hoy. DDJJ por mail: hilos con asunto "Nombre Impuesto MM.AAAA" del mismo mail, por fecha del primer mensaje (sin campañas ni invitaciones). Datos al ${wkDmy(X.generado)}.</div></div>`);
+      <div class="wk-note">Reservas del calendario de contador@lannis.app, por fecha de la cita. Hechas = reservadas y no canceladas, hasta hoy. Datos al ${wkDmy(X.generado)}.</div></div>`);
   }
   // 2c. Costo de la IA (vista de Uso de Littlefinger)
   if(X&&X.lfCostos){
@@ -2479,9 +2473,9 @@ function buildAnualSlides(){
 
   // 3b. Facturas emitidas e importadas por tipo de cliente
   if(A2&&A2.fac&&A2.fac.length){
-    const SEG=[['actual','Clientes actuales'],['ex','Ex clientes'],['estudio','Clientes de estudios'],['sin','Sin suscripción']];
+    const SEG=[['actual','Clientes actuales'],['ex','Ex clientes'],['sin','Sin suscripción']];
     const g=(sg,im)=>A2.fac.find(r=>r[0]===sg&&!!r[1]===im)||[sg,im,0,0,0];
-    const tot=im=>A2.fac.filter(r=>!!r[1]===im).reduce((o,r)=>{o.n+=r[2];o.m+=r[4];return o;},{n:0,m:0});
+    const tot=im=>A2.fac.filter(r=>r[0]!=='estudio'&&!!r[1]===im).reduce((o,r)=>{o.n+=r[2];o.m+=r[4];return o;},{n:0,m:0});
     const mM=v=>'$ '+miles(Math.round(v))+' M';
     const ae=g('actual',false),ai=g('actual',true),ee=g('ex',false),tE=tot(false),tI=tot(true);
     const cols='10.5em repeat(6,1fr)';
@@ -2491,7 +2485,7 @@ function buildAnualSlides(){
       ${SEG.map(([k,l])=>{const e=g(k,false),i=g(k,true);return`<div class="wk-row" style="grid-template-columns:${cols}"><div>${l}</div><div class="n">${miles(e[2])}</div><div class="n">${miles(e[3])}</div><div class="n">${mM(e[4])}</div><div class="n">${miles(i[2])}</div><div class="n">${miles(i[3])}</div><div class="n">${mM(i[4])}</div></div>`;}).join('')}
       <div class="wk-row" style="grid-template-columns:${cols};font-weight:600"><div>Total</div><div class="n">${miles(tE.n)}</div><div></div><div class="n">${mM(tE.m)}</div><div class="n">${miles(tI.n)}</div><div></div><div class="n">${mM(tI.m)}</div></div>
       <div style="margin-top:1em">${anBul(`Los clientes actuales emitieron ${miles(ae[2])} facturas desde Lannis por ${mM(ae[4])}${ee[2]?' y los ex clientes, '+miles(ee[2])+' mientras estuvieron':''}.`)}${ai[2]?anBul(`De las facturas de clientes actuales del año, ${pctS(ae[2],ae[2]+ai[2])} se emitieron desde Lannis; el resto se hizo por fuera y se importó.`):''}</div>
-      <div class="wk-note">Clientes = CUITs distintos. Actuales: con suscripción viva hoy; ex: la cancelaron; estudios: clientes de estudios contables; sin suscripción: cuentas que nunca pagaron. Montos en millones de pesos, al tipo de cambio de cada factura. Datos del BO al ${boFecha(A2.generado)}.</div></div>`);
+      <div class="wk-note">Clientes = CUITs distintos. Solo usuarios de Lannis, sin clientes de estudios. Actuales: con suscripción viva hoy; ex: la cancelaron; sin suscripción: cuentas de Lannis que nunca pagaron. Montos en millones de pesos, al tipo de cambio de cada factura. Datos del BO al ${boFecha(A2.generado)}.</div></div>`);
   }
 
   // 4. DDJJ, VEPs y recategorización
@@ -2518,6 +2512,7 @@ function buildAnualSlides(){
           <div class="wk-leg">${famL.map(([f,n])=>`<span style="--c:${FAM_C[f]||'#B8C2CC'}">${wkEsc(f)} ${n}</span>`).join('')}</div></div>
         <div><div style="font-weight:600;margin-bottom:.3em">VEPs generados por mes</div>${anCols(vCols,{h:7,fmt:v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+'k':String(v)})}</div>
       </div>
+      ${X&&X.ddjjMail?(()=>{const dm=X.ddjjMail,pk=Object.entries(dm.meses).sort((a,b)=>b[1]-a[1])[0];return`<div style="margin-top:.7em">${anBul(`Además hubo ${dm.hilos} hilos de mail con clientes por sus DDJJ${pk?' (el pico fue '+mesNombre(pk[0]).toLowerCase()+', con '+pk[1]+')':''}. Se cruzan en parte con el gráfico, que muestra las DDJJ registradas en el BO.`)}</div>`;})():''}
       <div class="wk-note">DDJJ: llegaron a presentada (o más) en el mes. En término = presentada el día del vencimiento o antes, sobre las que vencían hasta ${anMes(mesHoy).toLowerCase()}${DJ.some(r=>r[5])?' (no cuenta las que todavía no vencieron)':''}. Recategorizaciones: casos del ciclo semestral de monotributo${A2?'; solicitudes: pedidos de recategorización completados en el año':''}.${A2?' VEPs y recategorizaciones solo de clientes propios.':''}</div></div>`);
   }
 
