@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BO = ROOT / "scripts" / "bo"
 OUT = BO / "out"
 DATA = ROOT / "data" / "bo.json"
-QUERIES = ["campanias", "ddjj_estado", "ddjj_semanal", "facturacion", "clics", "servicios", "anual"]
-OPCIONALES = {"anual"}  # si falta el resultado, se mantiene el de la corrida anterior
+QUERIES = ["campanias", "ddjj_estado", "ddjj_semanal", "facturacion", "clics", "servicios", "anual", "anual2"]
+OPCIONALES = {"anual", "anual2"}  # si falta el resultado, se mantiene el de la corrida anterior
 ART = timezone(timedelta(hours=-3))
 
 
@@ -137,11 +137,14 @@ def contenidos(prev):
 
 def build():
     cfg = config()
-    camp, est, sem, fac, cli, srv, anu = (load(q) for q in QUERIES)
+    camp, est, sem, fac, cli, srv, anu, an2 = (load(q) for q in QUERIES)
     if anu is not None:
         for k in ("anio", "fact", "factAnio", "veps", "vepsAnio", "ddjj", "ddjjFam", "ddjjAnio", "clientes"):
             assert k in anu, f"anual sin {k}"
         assert all(re.match(r"^\d{4}-\d{2}$", str(r[0])) for r in (anu.get("fact") or []) + (anu.get("clientes") or [])), "anual: meses inválidos"
+    if an2 is not None:
+        for k in ("fac", "gest", "recat", "recatSol", "altasAuto", "altasMono", "integ", "refer", "encuestas"):
+            assert k in an2, f"anual2 sin {k}"
     for k in ("funnel", "daily"):
         assert isinstance(camp.get(k), (list, type(None))), f"campanias.{k} inválido"
     for k in ("snapshot", "periodos", "excluidas"):
@@ -202,6 +205,7 @@ def build():
         "analisis": merge_analisis(prev.get("analisis")),
         "contenidos": contenidos(prev),
         "anual": ({**anu, "generado": now.strftime("%Y-%m-%dT%H:%M:%S-03:00")} if anu is not None else prev.get("anual")),
+        "anual2": ({**an2, "generado": now.strftime("%Y-%m-%dT%H:%M:%S-03:00")} if an2 is not None else prev.get("anual2")),
     }
     DATA.parent.mkdir(parents=True, exist_ok=True)
     DATA.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

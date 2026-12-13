@@ -1,0 +1,184 @@
+{
+ "anio": 2026,
+ "generado": "2026-12-13",
+ "asesorias": {
+  "fuente": "calendario del mail de contador",
+  "meses": {
+   "2026-01": [
+    46,
+    15,
+    31
+   ],
+   "2026-02": [
+    35,
+    10,
+    25
+   ],
+   "2026-03": [
+    37,
+    8,
+    29
+   ],
+   "2026-04": [
+    25,
+    7,
+    18
+   ],
+   "2026-05": [
+    28,
+    6,
+    22
+   ],
+   "2026-06": [
+    23,
+    6,
+    17
+   ],
+   "2026-07": [
+    13,
+    1,
+    12
+   ],
+   "2026-08": [
+    15,
+    5,
+    10
+   ],
+   "2026-09": [
+    9,
+    1,
+    8
+   ],
+   "2026-10": [
+    9,
+    1,
+    8
+   ],
+   "2026-11": [
+    12,
+    4,
+    8
+   ],
+   "2026-12": [
+    16,
+    5,
+    6
+   ]
+  },
+  "personas": 143,
+  "proximas": 5,
+  "repiten": 32
+ },
+ "ddjjMail": {
+  "fuente": "mail de contador",
+  "hilos": 178,
+  "meses": {
+   "2026-01": 6,
+   "2026-02": 15,
+   "2026-03": 15,
+   "2026-04": 15,
+   "2026-05": 18,
+   "2026-06": 21,
+   "2026-07": 10,
+   "2026-08": 15,
+   "2026-09": 24,
+   "2026-10": 33,
+   "2026-11": 4,
+   "2026-12": 2
+  },
+  "impuestos": {
+   "Anticipos y provisión Ganancias": 23,
+   "IIBB": 82,
+   "SICORE": 6,
+   "IVA": 60,
+   "Ganancias": 7
+  }
+ },
+ "lfCostos": {
+  "usd": 268.22,
+  "conversaciones": 5398,
+  "usdConversacion": 0.05,
+  "usdUsuario": 0.28,
+  "tokensM": 219.7,
+  "enginePct": 90
+ },
+ "typeform": {
+  "hasta": "2026-07-29",
+  "despedida": {
+   "8": 18,
+   "9": 8,
+   "7": 9,
+   "10": 19,
+   "1": 1,
+   "5": 5,
+   "3": 2,
+   "2": 3,
+   "0": 5,
+   "6": 6
+  },
+  "nps": {
+   "10": 14,
+   "7": 4,
+   "8": 4,
+   "6": 1,
+   "9": 3,
+   "4": 1
+  },
+  "llamadas": {
+   "1": 3,
+   "5": 49,
+   "4": 1
+  },
+  "despedidaJul": {
+   "8": 1,
+   "9": 1,
+   "7": 2
+  }
+ },
+ "llamadas": {
+  "sinConexion": 3,
+  "pidenResumen": 4
+ },
+ "npsRef": {
+  "periodo": "octubre 2025",
+  "respuestas": 57,
+  "nps": 56
+ },
+ "motivosBaja": {
+  "total": 118,
+  "s1": 72,
+  "s2": 46,
+  "cats": [
+   [
+    "Dejó de facturar, cambió de trabajo o ya no lo necesita",
+    50,
+    30,
+    20
+   ],
+   [
+    "Precio o situación económica",
+    25,
+    13,
+    12
+   ],
+   [
+    "Lo usaba poco o lo hace por su cuenta",
+    24,
+    17,
+    7
+   ],
+   [
+    "Problemas de atención o del producto",
+    15,
+    11,
+    4
+   ],
+   [
+    "Sin motivo claro",
+    4,
+    1,
+    3
+   ]
+  ]
+ }
+}

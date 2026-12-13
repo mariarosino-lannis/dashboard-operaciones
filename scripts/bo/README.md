@@ -113,7 +113,8 @@ El análisis escrito tiene `semanal`, `quincenal` (clave `YYYY-MM-1` o `YYYY-MM-
 La pestaña **Anual** arma el resumen del año para la reunión del último lunes de diciembre, con el mismo formato PPT que
 Weekly y Mensual: el año en números, consultas mes a mes (de los períodos cargados en el dashboard: el export mensual
 si está, si no la suma de quincenas o semanas de ese mes), clientes y facturación, DDJJ / VEPs / recategorizaciones,
-campañas de email, contenidos publicados y el análisis del año. Los hitos y lo que viene se cargan a mano abajo de las
+asesorías y DDJJ por mail, costo de la IA, facturas emitidas e importadas por tipo de cliente, gestiones con ARCA e
+integraciones, encuestas (NPS y motivos de baja), campañas de email, contenidos publicados y el análisis del año. Los hitos y lo que viene se cargan a mano abajo de las
 slides (se guardan en el navegador). Los números de suscripciones y MRR oficiales son los del Scoreboard.
 
 ### Consultas del año (export de Littlefinger)
@@ -124,3 +125,12 @@ el navegador y se guardan solo totales por mes en la tabla `anual_consultas` de 
 crearla aparece en la pestaña si falta). No toca `weekly_reports` ni `message_reports`. Consultas reales = el cliente
 escribió al menos un mensaje, sin "Otros - test", sin notificaciones al mail y sin las conversaciones que abrió el equipo.
 Desde septiembre de 2026 todo se atiende en Littlefinger (`LF_DESDE` en index.html).
+
+### Más datos del año
+
+- `queries/anual2.sql` (opcional, como `anual.sql`): facturas emitidas e importadas por tipo de cliente, notificaciones,
+  constancias, VEPs y recategorizaciones de clientes propios, altas de monotributo, integraciones, referidos y los puntajes
+  de las encuestas del BO. Va a `anual2` en `data/bo.json`.
+- `data/anual-AAAA.json` (a mano, una vez por año): lo que no está en el BO, solo totales. Asesorías (calendario de
+  contador@lannis.app), hilos de DDJJ por mail, costo de la IA (vista de Uso de Littlefinger), los puntajes de Typeform
+  hasta julio de 2026 y los motivos de baja agrupados. Si el archivo no está, esas slides no aparecen.
